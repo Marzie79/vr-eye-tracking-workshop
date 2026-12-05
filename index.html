@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>از Unity تا داده — تسک جستجوی دیداری در واقعیت مجازی</title>
+<style>
+  @font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-Regular.woff2") format("woff2"); font-weight: 300 500; }
+  @font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-SemiBold.woff2") format("woff2"); font-weight: 600 700; }
+  @font-face { font-family: "Vazirmatn"; src: url("fonts/Vazirmatn-ExtraBold.woff2") format("woff2"); font-weight: 800 900; }
+  :root {
+    --bg: #0f1623; --panel: #182234; --text: #e8edf5; --muted: #9aa8bd;
+    --accent: #4fb3ff; --accent2: #7be0b0; --warn: #ffb86b; --code-bg: #0b111b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Vazirmatn", Tahoma, "Segoe UI", sans-serif; overflow: hidden; }
+
+  .slide { position: absolute; inset: 0; padding: 4vh 5vw 5vh; display: none; flex-direction: column; }
+  .slide.active { display: flex; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 2.2vh; }
+  .num { color: var(--accent); font-weight: 800; font-size: 1.6rem; }
+  h1 { font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 800; line-height: 1.35; }
+  h2 { font-size: clamp(1.4rem, 2.5vw, 2.2rem); font-weight: 800; line-height: 1.4; }
+  h3 { font-size: clamp(1rem, 1.35vw, 1.2rem); color: var(--accent2); margin-bottom: .5rem; }
+  p, li { font-size: clamp(.95rem, 1.3vw, 1.2rem); line-height: 1.85; }
+  ul { padding-right: 1.4rem; }
+  li { margin-bottom: .35rem; }
+  li::marker { color: var(--accent); }
+  .muted { color: var(--muted); }
+  .en { direction: ltr; unicode-bidi: isolate; font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: .88em; color: var(--accent2); }
+
+  /* main area: content + Unity picture */
+  .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.15fr;
+    grid-template-rows: minmax(0, 1fr); gap: 2.5vw; align-items: center; }
+  .body.one { grid-template-columns: 1fr; }
+  .content { min-height: 0; max-height: 100%; overflow: auto; }
+  table.wide { font-size: clamp(1rem, 1.45vw, 1.35rem); }
+  table.wide td, table.wide th { padding: .75rem 1rem; }
+  tr.hl td { background: rgba(123,224,176,.09); }
+  ul.big li { font-size: clamp(1.05rem, 1.5vw, 1.4rem); margin-bottom: .7rem; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vw; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1vw; }
+  .card { background: var(--panel); border-radius: 12px; padding: .9rem 1.1rem; border-top: 3px solid var(--accent); }
+  .card p, .card li { font-size: clamp(.85rem, 1.15vw, 1.05rem); }
+  .card.green { border-top-color: var(--accent2); }
+  .card.warn { border-top-color: var(--warn); }
+
+  table { border-collapse: collapse; width: 100%; font-size: clamp(.85rem, 1.15vw, 1.08rem); }
+  td, th { padding: .4rem .7rem; border-bottom: 1px solid #2a3850; text-align: right; }
+  th { color: var(--accent); font-weight: 600; }
+  td.v { color: var(--accent2); font-weight: 800; text-align: center; direction: ltr; white-space: nowrap; }
+
+  pre { direction: ltr; text-align: left; background: var(--code-bg); border-radius: 10px;
+    padding: .9rem 1.1rem; font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: clamp(.72rem, .95vw, .95rem); line-height: 1.55; overflow: auto; border: 1px solid #22324a; }
+  .k { color: #c792ea; } .t { color: #82aaff; } .s { color: #c3e88d; } .c { color: #637393; } .n { color: #f78c6c; }
+
+  .flow { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  .flow span.step { background: var(--panel); border: 1px solid #2c3d58; border-radius: 9px;
+    padding: .4rem .8rem; font-size: clamp(.82rem, 1.1vw, 1.02rem); }
+  .flow span.arrow { color: var(--accent); }
+
+  /* Unity picture */
+  figure.pic { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; height: 100%; }
+  figure.pic img { max-width: 100%; max-height: 52vh; border-radius: 10px; border: 1px solid #2a3850; background: #fff; }
+  figure.pic figcaption { color: var(--muted); font-size: .9rem; margin-top: .5rem; text-align: center; }
+  .ph { width: 100%; height: 46vh; border: 2px dashed #3a4f70; border-radius: 12px; display: flex;
+    flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 1.2rem; gap: .6rem;
+    background: repeating-linear-gradient(45deg, #131c2b, #131c2b 12px, #151f30 12px, #151f30 24px); }
+  .ph b { color: var(--warn); font-size: 1.05rem; }
+  .ph p { font-size: clamp(.8rem, 1.05vw, 1rem); line-height: 1.8; }
+  .ph code { direction: ltr; unicode-bidi: isolate; color: var(--accent2); font-size: .9rem; }
+
+  /* speaker notes */
+  .notes { margin-top: 2vh; padding: .8rem 1.2rem; background: #141d2c; border-right: 4px solid var(--warn);
+    border-radius: 8px; max-height: 24vh; overflow: auto; }
+  .notes::before { content: "توضیح ارائه‌دهنده"; display: block; color: var(--warn); font-weight: 600; font-size: .85rem; margin-bottom: .3rem; }
+  .notes p { font-size: clamp(.85rem, 1.08vw, 1.02rem); line-height: 1.9; color: #cfd8e6; }
+  body.hide-notes .notes { display: none; }
+
+  .title-slide { text-align: center; align-items: center; justify-content: center; }
+  .title-slide .sub { color: var(--muted); font-size: clamp(1.05rem, 1.6vw, 1.45rem); margin-top: 1.5rem; max-width: 70vw; }
+  .tag { display: inline-block; padding: .45rem 1.2rem; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); margin-bottom: 2rem; }
+  .title-slide .notes { max-width: 75vw; text-align: right; }
+
+  #bar { position: fixed; bottom: 0; right: 0; height: 4px; background: var(--accent); transition: width .3s; }
+  #counter { position: fixed; bottom: 10px; left: 20px; color: var(--muted); font-size: .9rem; direction: ltr; }
+  #hint { position: fixed; bottom: 10px; right: 20px; color: #56657d; font-size: .8rem; }
+  .navbtn { position: fixed; top: 50%; transform: translateY(-50%); background: transparent; border: 0;
+    color: #3a4a64; font-size: 2.2rem; cursor: pointer; padding: .6rem; }
+  .navbtn:hover { color: var(--accent); }
+  #prev { right: 0; } #next { left: 0; }
+
+
+  /* practice mode */
+  .extra { display: none; }
+  body.practice .extra { display: block; }
+  body.practice .notes { display: block !important; position: fixed; top: 0; left: 0; width: 40vw; height: 100vh;
+    max-height: none; margin: 0; border-radius: 0; border-right: 4px solid var(--warn); z-index: 5; padding: 1.4rem 1.6rem 3rem; }
+  body.practice .slide { padding-left: 42vw; }
+  body.practice .slide .notes ~ * { }
+  body.practice .body { grid-template-columns: 1fr; }
+  body.practice figure.pic img { max-height: 34vh; }
+  body.practice .ph { height: 30vh; }
+  .extra h4 { color: var(--accent); font-size: .95rem; margin: 1rem 0 .4rem; }
+  .extra li, .extra p { font-size: .95rem; line-height: 1.85; color: #cfd8e6; }
+  .extra ol, .extra ul { padding-right: 1.3rem; }
+  .extra .time { display: inline-block; margin-top: .8rem; padding: .2rem .8rem; border-radius: 999px;
+    background: rgba(123,224,176,.12); color: var(--accent2); font-size: .9rem; }
+  .extra .qa { background: #1a2538; border-radius: 8px; padding: .5rem .8rem; margin-bottom: .5rem; }
+  .extra .qa b { color: var(--warn); }
+
+
+  /* Fereshteh section */
+  .opening .basm { font-size: clamp(1.3rem, 2vw, 1.8rem); color: var(--muted); margin-bottom: 2vh; }
+  .opening img.logo { height: 16vh; background: #fff; border-radius: 14px; padding: .6rem 1rem; margin-bottom: 3vh; }
+  .opening h1 { font-size: clamp(1.7rem, 3.2vw, 2.8rem); max-width: 80vw; }
+  .opening .team { margin-top: 3vh; color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.25rem); }
+  .brain { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4vw; }
+  .brain .col h3 { text-align: center; margin-bottom: .2rem; }
+  .brain .col .what { text-align: center; color: var(--muted); font-size: .95rem; margin-bottom: .7rem; }
+  .brain .m { background: var(--panel); border-radius: 10px; padding: .45rem .8rem; margin-bottom: .45rem;
+    display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; border-right: 4px solid; }
+  .brain .m b { direction: ltr; font-family: "SF Mono", Menlo, monospace; font-size: clamp(.85rem, 1.1vw, 1.05rem); }
+  .brain .m span { color: #cfd8e6; font-size: clamp(.8rem, 1.05vw, 1rem); }
+  .brain .s .m { border-color: #8b7cf6; } .brain .s h3 { color: #b3a8ff; }
+  .brain .i .m { border-color: #3fbf8f; } .brain .i h3 { color: var(--accent2); }
+  .brain .d .m { border-color: #e07a4f; } .brain .d h3 { color: #ffa47a; }
+  .bridge { margin-top: 1.6vh; padding: .8rem 1.2rem; border-radius: 10px; background: rgba(79,179,255,.1); border: 1px solid #2f5f8a; }
+  .bridge p { font-size: clamp(.95rem, 1.25vw, 1.15rem); }
+  .fullimg figure.pic img { max-height: 66vh; }
+  .video { display: flex; flex-direction: column; align-items: center; gap: 1.2rem; }
+  .video a.play { display: block; position: relative; border-radius: 14px; overflow: hidden; border: 1px solid #2a3850; }
+  .video a.play img { display: block; max-height: 48vh; }
+  .video a.play::after { content: "▶"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 4rem; color: #fff; background: rgba(0,0,0,.25); }
+  .video .link { direction: ltr; font-family: "SF Mono", Menlo, monospace; color: var(--accent); font-size: 1rem; }
+  .video .fallback { display: none; padding: 2rem 3rem; border: 2px dashed #3a4f70; border-radius: 14px; color: var(--muted); }
+  .layers { display: flex; flex-direction: column; gap: .5rem; }
+  .layers .l { background: var(--panel); border-radius: 10px; padding: .55rem 1rem; border-right: 4px solid var(--accent); }
+  .layers .l b { color: var(--accent2); }
+  .layers .l p { font-size: clamp(.85rem, 1.1vw, 1.02rem); line-height: 1.7; }
+  .layers .arrow { text-align: center; color: var(--accent); line-height: 1; }
+
+
+  /* click to zoom */
+  figure.pic img { cursor: zoom-in; }
+  #zoom { position: fixed; inset: 0; background: rgba(5,9,15,.94); display: none; align-items: center; justify-content: center; z-index: 50; cursor: zoom-out; }
+  #zoom.on { display: flex; }
+  #zoom img { max-width: 96vw; max-height: 94vh; border-radius: 8px; background: #fff; }
+
+
+  /* speakers + roadmap */
+  .who { display: inline-block; padding: .2rem .9rem; border-radius: 999px; font-size: .9rem; font-weight: 600; white-space: nowrap; }
+  .who.big { font-size: 1.1rem; padding: .4rem 1.3rem; margin-bottom: 2rem; }
+  .who.f { background: rgba(179,168,255,.14); color: #c4bbff; border: 1px solid #6d5fd6; }
+  .who.m { background: rgba(79,179,255,.14); color: #8fd0ff; border: 1px solid #2f7fc0; }
+  .who.h { background: rgba(123,224,176,.14); color: #9eeac6; border: 1px solid #3a9a70; }
+  .road { display: flex; align-items: stretch; justify-content: center; gap: .5rem; margin-top: 3vh; flex-wrap: nowrap; width: 100%; }
+  .road .ra { align-self: center; color: var(--accent); font-size: 1.4rem; }
+  .road .rs { flex: 1; max-width: 15vw; background: var(--panel); border-radius: 12px; padding: .8rem .7rem; text-align: center; border-top: 4px solid #3a4a64; opacity: .9; }
+  .road .rs.f { border-top-color: #8b7cf6; } .road .rs.m { border-top-color: #4fb3ff; } .road .rs.h { border-top-color: #3fbf8f; }
+  .road .rs.on { opacity: 1; box-shadow: 0 0 0 2px var(--warn); background: #1f2c42; transform: scale(1.05); }
+  .road .rs.done { opacity: .45; }
+  .road .rn { color: var(--accent); font-weight: 800; font-size: 1.2rem; }
+  .road .rt { font-weight: 600; font-size: clamp(.85rem, 1.1vw, 1.05rem); line-height: 1.6; margin: .2rem 0; }
+  .road .rw { color: var(--muted); font-size: .85rem; line-height: 1.6; }
+  .dur { margin-top: 2.5vh; color: var(--warn); font-size: 1rem; }
+
+
+  /* ===== presentation typography (projector-size) ===== */
+  .slide { padding: 4.5vh 5.5vw 6vh; }
+  .head { margin-bottom: 3.5vh; gap: 1.2rem; align-items: center; }
+  h2 { font-size: clamp(1.9rem, 3.3vw, 3.1rem); }
+  h3 { font-size: clamp(1.2rem, 1.75vw, 1.65rem); margin-bottom: .7rem; }
+  p, li { font-size: clamp(1.15rem, 1.8vw, 1.75rem); line-height: 1.75; }
+  li { margin-bottom: .55rem; }
+  .card { padding: 1.2rem 1.5rem; border-radius: 14px; }
+  .card p, .card li { font-size: clamp(1.05rem, 1.6vw, 1.55rem); }
+  table { font-size: clamp(1.05rem, 1.6vw, 1.55rem); }
+  td, th { padding: .65rem .9rem; }
+  table.wide { font-size: clamp(1.1rem, 1.75vw, 1.7rem); }
+  table.wide td, table.wide th { padding: .8rem 1rem; }
+  ul.big li { font-size: clamp(1.25rem, 2.05vw, 2rem); margin-bottom: 1rem; }
+  pre { font-size: clamp(.95rem, 1.35vw, 1.35rem); padding: 1.1rem 1.4rem; line-height: 1.6; }
+  .flow span.step { font-size: clamp(1.05rem, 1.5vw, 1.45rem); padding: .55rem 1rem; }
+  .flow span.arrow { font-size: 1.4rem; }
+  figure.pic img { max-height: 62vh; }
+  figure.pic figcaption { font-size: clamp(.95rem, 1.2vw, 1.2rem); }
+  .ph { height: 56vh; }
+  .who { font-size: clamp(.95rem, 1.2vw, 1.15rem); }
+  .grid2 { gap: 1.8vw; } .grid3 { gap: 1.5vw; }
+
+  /* notes hidden while presenting; N shows them, P = practice */
+  .notes { display: none; }
+  body.show-notes .notes { display: block; }
+  body.practice p, body.practice li { font-size: clamp(.95rem, 1.25vw, 1.2rem); }
+  body.practice h2 { font-size: clamp(1.4rem, 2.2vw, 2rem); }
+  body.practice table, body.practice table.wide { font-size: clamp(.9rem, 1.15vw, 1.1rem); }
+  body.practice ul.big li { font-size: clamp(1rem, 1.4vw, 1.3rem); }
+  body.practice .extra li, body.practice .extra p, body.practice .notes p { font-size: .95rem; }
+
+
+  .sm { display: block; font-size: .72em; color: var(--muted); line-height: 1.6; }
+
+
+  /* ===== light theme ===== */
+  pre { color: #e8edf5; }
+  #theme { position: fixed; top: 12px; left: 16px; z-index: 20; border: 1px solid #2c3d58; background: var(--panel);
+    color: var(--text); border-radius: 999px; padding: .35rem .9rem; font-family: inherit; font-size: .9rem; cursor: pointer; opacity: .55; }
+  #theme:hover { opacity: 1; }
+  body.light { --bg: #f5f7fb; --panel: #ffffff; --text: #1b2433; --muted: #5b6b82;
+    --accent: #1f6fc0; --accent2: #12805a; --warn: #b86410; }
+  body.light #theme { border-color: #cfd8e4; }
+  body.light .card, body.light .flow span.step, body.light .road .rs, body.light .brain .m, body.light .layers .l, body.light .bridge
+    { box-shadow: 0 1px 4px rgba(20,35,60,.12); }
+  body.light td, body.light th { border-bottom-color: #dde4ee; }
+  body.light tr.hl td { background: rgba(18,128,90,.09); }
+  body.light .flow span.step { border-color: #d3dbe7; }
+  body.light figure.pic img { border-color: #d3dbe7; }
+  body.light pre { border-color: #1c2638; }
+  body.light .notes { background: #eef2f8; }
+  body.light .notes p, body.light .extra li, body.light .extra p, body.light .brain .m span, body.light .layers .l p { color: #2a3546; }
+  body.light .extra .qa { background: #e3e9f2; }
+  body.light .ph { border-color: #b7c4d6; background: repeating-linear-gradient(45deg, #eef2f7, #eef2f7 12px, #e7ecf3 12px, #e7ecf3 24px); }
+  body.light .road .rs.on { background: #fff3e2; }
+  body.light .road .rs { border-top-color: #c7d0dd; }
+  body.light .road .rs.f { border-top-color: #7a68e8; } body.light .road .rs.m { border-top-color: #1f6fc0; } body.light .road .rs.h { border-top-color: #12805a; }
+  body.light .who.f { color: #5541c4; background: rgba(110,90,230,.1); border-color: #9d90ee; }
+  body.light .who.m { color: #18609f; background: rgba(31,111,192,.1); border-color: #8dbbe6; }
+  body.light .who.h { color: #0f6f4c; background: rgba(18,128,90,.1); border-color: #84c8ad; }
+  body.light .brain .s h3 { color: #5541c4; } body.light .brain .d h3 { color: #b54b20; }
+  body.light .bridge { background: rgba(31,111,192,.07); border-color: #bcd3ec; }
+  body.light .video .fallback { border-color: #b7c4d6; }
+  body.light #hint { color: #8995a8; } body.light .navbtn { color: #b5c0d0; }
+  body.light #zoom { background: rgba(240,244,250,.96); }
+  body.light .opening img.logo { box-shadow: 0 1px 6px rgba(20,35,60,.15); }
+
+  body.noanim .slide.active { animation: none; }
+  figure.pic.big img { width: 100%; max-height: 58vh; object-fit: contain; }
+  video.clip { max-width: 100%; max-height: 66vh; border-radius: 14px; border: 1px solid #2a3850; background: #000; }
+
+  .brain2 { display: grid; grid-template-columns: 4fr 4fr 5fr; gap: 1.4vw; }
+  .brain2 .bc { background: var(--panel); border-radius: 14px; padding: .8rem .8rem 1rem; border-top: 4px solid; }
+  .brain2 .bc.s { border-color: #8b7cf6; } .brain2 .bc.i { border-color: #3fbf8f; } .brain2 .bc.d { border-color: #e07a4f; }
+  .brain2 h3 { text-align: center; margin-bottom: .1rem; }
+  .brain2 .s h3 { color: #b3a8ff; } .brain2 .i h3 { color: var(--accent2); } .brain2 .d h3 { color: #ffa47a; }
+  .brain2 .what { text-align: center; color: var(--muted); margin-bottom: .6rem; font-size: clamp(.9rem,1.2vw,1.15rem); }
+  .brain2 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .brain2 .d .tiles { grid-template-columns: 1fr 1fr 1fr; }
+  .brain2 .mt { display: flex; flex-direction: column; align-items: center; text-align: center; background: rgba(255,255,255,.04); border-radius: 10px; padding: .5rem .3rem; }
+  .brain2 .mt img { width: 100%; height: 14vh; object-fit: cover; border-radius: 8px; background: #000; cursor: zoom-in; }
+  .brain2 .credit { text-align: center; color: var(--muted); font-size: .8rem; margin-top: .6rem; }
+  .brain2 .mt b { color: var(--text); direction: ltr; font-family: "SF Mono", Menlo, monospace; font-size: clamp(.85rem,1.15vw,1.1rem); margin-top: .3rem; }
+  .brain2 .mt span { color: var(--muted); font-size: clamp(.75rem,.95vw,.95rem); line-height: 1.5; }
+  body.light .brain2 .mt { background: #f3f6fa; } body.light .brain2 .s h3 { color: #5541c4; } body.light .brain2 .d h3 { color: #b54b20; }
+
+  @media print {
+    html, body { overflow: visible; }
+    .slide { display: flex !important; position: relative; page-break-after: always; height: 100vh; }
+    #bar, #counter, #hint, .navbtn { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ Opening ============ -->
+<section class="slide title-slide opening">
+  <div class="basm">به نام خدا</div>
+  <img class="logo" src="images/fereshteh/icss-logo.png" alt="ICSS">
+  <h1>آشنایی با سرافزار واقعیت مجازی مجهز به ردیاب چشم<br>و مراحل اجرای مطالعات توجه دیداری</h1>
+  <p class="team">کارگاه آموزشی — آذر ۱۴۰۵</p>
+</section>
+
+<!-- ============ Fereshte ============ -->
+<section class="slide title-slide">
+  <span class="who big f">فرشته</span>
+  <h1>از مغز تا چشم:<br>ابزارهای مطالعه شناخت و هدست ردیاب چشم</h1>
+  <p class="sub">روش‌های مطالعه مغز — چرا چشم و VR — هدست VIVE Focus Vision — ردیاب چشم چطور کار می‌کند — تثبیت، پرش و شاخص‌ها</p>
+  <div class="road"><div class="rs f on"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m "><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m "><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+  <div class="notes"><p>
+    در این بخش با مبانی آشنا می‌شویم: چه ابزارهایی برای مطالعه مغز داریم، چرا چشم و واقعیت مجازی مهم‌اند، هدست ما چه اجزایی دارد و ردیاب چشم چه چیزی را می‌سنجد.
+  </p></div>
+</section>
+
+<!-- ============ F1 brain methods ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>روش‌های تصویربرداری و ثبت فعالیت مغز</h2></div>
+  <div class="body one">
+    <div class="content">
+      <div class="brain2"><div class="bc s"><h3>تصویربرداری ساختاری</h3><p class="what">مغز چه شکلی است؟</p><div class="tiles"><div class="mt"><img src="images/brain/xray.jpg" alt="X-ray"><b>X-ray</b><span>استخوان</span></div><div class="mt"><img src="images/brain/ct.jpg" alt="CT"><b>CT</b><span>برش‌های سه‌بعدی</span></div><div class="mt"><img src="images/brain/mri.jpg" alt="MRI"><b>MRI</b><span>بافت نرم</span></div><div class="mt"><img src="images/brain/dti.jpg" alt="DTI"><b>DTI</b><span>مسیرهای ماده سفید</span></div></div></div><div class="bc i"><h3>کارکردی، غیرمستقیم</h3><p class="what">کدام بخش فعال‌تر است؟</p><div class="tiles"><div class="mt"><img src="images/brain/fmri.jpg" alt="fMRI"><b>fMRI</b><span>اکسیژن خون</span></div><div class="mt"><img src="images/brain/pet.jpg" alt="PET"><b>PET</b><span>متابولیسم</span></div><div class="mt"><img src="images/brain/spect.jpg" alt="SPECT"><b>SPECT</b><span>جریان خون</span></div><div class="mt"><img src="images/brain/fnirs.jpg" alt="fNIRS"><b>fNIRS</b><span>نور</span></div></div></div><div class="bc d"><h3>کارکردی، مستقیم</h3><p class="what">نورون‌ها چه می‌کنند؟</p><div class="tiles"><div class="mt"><img src="images/brain/eeg.jpg" alt="EEG"><b>EEG</b><span>الکتریکی، پوست سر</span></div><div class="mt"><img src="images/brain/meg.jpg" alt="MEG"><b>MEG</b><span>مغناطیسی</span></div><div class="mt"><img src="images/brain/ecog.jpg" alt="ECoG"><b>ECoG</b><span>سطح قشر</span></div><div class="mt"><img src="images/brain/lfp.jpg" alt="LFP"><b>LFP</b><span>گروه نورون</span></div><div class="mt"><img src="images/brain/single-cell.jpg" alt="Single-cell"><b>Single-cell</b><span>تک‌نورون</span></div></div></div></div>
+      <p class="credit" style="text-align:center;color:var(--muted);font-size:.8rem;margin-top:.6rem">تصاویر: Wikimedia Commons</p>
+    </div>
+  </div>
+  <div class="notes"><p>
+    برای مطالعه شناخت، ابزارهای زیادی داریم. سیزده روش را در سه گروه می‌بینید. گروه اول ساختاری است: نشان می‌دهد مغز چه شکلی است، مثل MRI؛ ولی نمی‌گوید مغز چه می‌کند.
+    گروه دوم کارکردی و غیرمستقیم است: جریان خون یا مصرف اکسیژن را می‌سنجد، مثل fMRI و fNIRS. گروه سوم مستقیم سیگنال عصبی را ثبت می‌کند، مثل EEG؛ و بعضی از آن‌ها، مثل ثبت تک‌سلولی، تهاجمی هستند.
+    ردیابی چشم در هیچ‌کدام از این گروه‌ها نیست. یک روش رفتاری است: مغز را نمی‌سنجد، ولی به ما می‌گوید توجه دیداری فرد در هر لحظه کجاست. ارزان‌تر، ساده‌تر و غیرتهاجمی است و می‌شود آن را با EEG یا fNIRS هم ترکیب کرد.
+  </p></div>
+</section>
+
+<!-- ============ F2 eye tracker types ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>دو نوع ردیاب چشم: عینک پوشیدنی و هدست VR</h2></div>
+  <div class="body">
+    <div class="content">
+      <div class="card"><h3>عینک ردیاب چشم (مثل Tobii Glasses)</h3><ul>
+        <li>فرد در دنیای واقعی است: فروشگاه، کلاس، رانندگی</li>
+        <li>رفتار طبیعی</li>
+        <li>کنترل محیط و تعریف AOI سخت است</li></ul></div><br>
+      <div class="card green"><h3>هدست VR با ردیاب چشم (مثل VIVE Focus Vision)</h3><ul>
+        <li>فرد در محیط سه‌بعدی ساختگی است</li>
+        <li>کنترل کامل محرک‌ها؛ هر بار همان شرایط</li>
+        <li>جای هر شیء را می‌دانیم؛ AOI خودکار</li></ul></div>
+    </div>
+    <figure class="pic" data-src="images/fereshteh/tobii-vs-vive.png" data-hint="تصویر پیدا نشد.">
+      <figcaption>عینک Tobii و هدست VIVE Focus Vision</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    ردیاب چشم چند نوع دارد. عینک‌های ردیاب، مثل Tobii، را فرد به چشم می‌زند و در دنیای واقعی راه می‌رود؛ مثلاً در فروشگاه. رفتار کاملاً طبیعی است، ولی محیط را نمی‌توانیم کنترل کنیم.
+    هدست VR، مثل VIVE Focus Vision که در این کارگاه استفاده می‌کنیم، فرد را در یک محیط ساختگی می‌گذارد. ما همه چیز را کنترل می‌کنیم و می‌دانیم هر شیء کجاست؛ پس کامپیوتر خودش می‌فهمد فرد به چه چیزی نگاه کرده است.
+    نوع سوم ردیاب‌های زیر مانیتور هستند که دقیق‌اند، ولی تصویر دوبعدی است.
+  </p></div>
+</section>
+
+<!-- ============ F3 video 1 ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>ویدیوی رسمی HTC: هدست VIVE Focus Vision</h2></div>
+  <div class="body one">
+    <div class="video">
+      <video class="clip" src="videos/vive-focus-vision.mp4" controls playsinline preload="metadata"></video>
+    </div>
+  </div>
+  <div class="notes"><p>
+    این ویدیوی رسمی HTC است (یک دقیقه). هم‌زمان با پخش آن صحبت کنید. پیش از کارگاه آن را دانلود کنید تا اگر اینترنت قطع بود، مشکلی پیش نیاید.
+  </p></div>
+</section>
+
+<!-- ============ F4 VIVE Focus Vision ============ -->
+<section class="slide fullimg">
+  <div class="head"><span class="who f">فرشته</span><h2>هدست HTC VIVE Focus Vision</h2></div>
+  <div class="body">
+    <div class="content">
+      <ul class="big">
+        <li>هدست <b>مستقل</b>: برنامه روی خود هدست اجرا می‌شود.</li>
+        <li>با کابل به کامپیوتر هم وصل می‌شود.</li>
+        <li><b>ردیاب چشم داخلی</b> برای هر دو چشم</li>
+        <li>دو کنترلر برای برداشتن و تعامل</li>
+      </ul>
+      <div class="grid2" style="margin-top:1rem">
+        <div class="card"><h3>واقعیت مجازی (VR)</h3><p>فرد کاملاً در یک محیط ساختگی است.</p></div>
+        <div class="card green"><h3>واقعیت ترکیبی (MR)</h3><p>اجزای مجازی روی اتاق واقعی دیده می‌شوند؛ مثلاً صفحه‌ای جلوی فرد که می‌تواند لمسش کند.</p></div>
+      </div>
+    </div>
+    <figure class="pic" data-src="images/fereshteh/vive-focus-vision.png" data-hint="تصویر پیدا نشد.">
+      <figcaption>VIVE Focus Vision</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    هدستی که در این کارگاه داریم VIVE Focus Vision ساخت HTC است. این هدست مستقل است؛ یعنی برنامه آزمایش روی خودش نصب و اجرا می‌شود. با کابل هم می‌شود آن را به کامپیوتر وصل کرد.
+    نکته مهم برای ما این است که ردیاب چشم داخل خود هدست است و دستگاه جداگانه‌ای لازم نیست. این هدست هم برای واقعیت مجازی ساخته شده و هم برای واقعیت ترکیبی. در واقعیت مجازی، فرد کاملاً در محیط ساختگی است. در واقعیت ترکیبی، اجزای مجازی روی همان اتاق واقعی دیده می‌شوند؛ مثلاً صفحه‌ای جلوی شما ظاهر می‌شود که می‌توانید لمسش کنید.
+  </p></div>
+</section>
+
+<!-- ============ F5 parts ============ -->
+<section class="slide fullimg">
+  <div class="head"><span class="who f">فرشته</span><h2>اجزای هدست</h2></div>
+  <div class="body" style="grid-template-columns: 1.1fr 1.6fr">
+    <div class="content">
+      <ul>
+        <li><b>بیرون:</b> دوربین‌ها برای ردیابی سر و محیط</li>
+        <li><b>داخل:</b> نمایشگرها، لنزها، دوربین‌های چشم</li>
+        <li><b>پیچ پشت سر:</b> اندازه کردن هدست</li>
+        <li><b>دو کنترلر:</b> ماشه، Grip، جوی‌استیک</li>
+        <li><b>ردیاب‌های حرکتی:</b> اختیاری، برای بدن</li>
+        <li><b>لوازم:</b> کابل، پارچه لنز، پد صورت</li>
+      </ul>
+    </div>
+    <figure class="pic" data-src="images/fereshteh/vive-parts.png" data-hint="تصویر پیدا نشد.">
+      <figcaption>اجزای هدست و کنترلرها</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    این تصویر همه اجزای هدست را نشان می‌دهد. روی بدنه بیرونی دوربین‌هایی هست که جای سر و محیط را تشخیص می‌دهند. داخل هدست، دو نمایشگر و لنز است و دو دوربین کوچک که چشم‌ها را می‌بینند.
+    بند و پیچ پشت سر برای اندازه کردن هدست است؛ این برای کیفیت داده چشم خیلی مهم است. کنترلرها ماشه و دکمه Grip دارند؛ شرکت‌کننده در آزمایش ما با Grip اشیا را برمی‌دارد.
+    ردیاب‌های حرکتی اختیاری هم هست که به مچ، قوزک یا کمر بسته می‌شوند تا حرکت بدن را ثبت کنند. پارچه تمیز کردن لنز و پد صورت هم مهم‌اند، چون بین شرکت‌کننده‌ها باید هدست را تمیز کنیم.
+  </p></div>
+</section>
+
+<!-- ============ F5m motion trackers ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>ردیاب‌های حرکتی</h2></div>
+  <div class="body one">
+    <figure class="pic big" data-src="images/fereshteh/motion-trackers.png" data-hint="تصویر پیدا نشد.">
+      <figcaption>بندهای ردیاب حرکتی روی سر، سینه، بازو، دست، کمر، ران و پا</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    ردیاب‌های حرکتی اختیاری‌اند و جدا فروخته می‌شوند. با این بندها به سر، سینه، بازو، دست، کمر، ران یا پا بسته می‌شوند تا حرکت کل بدن هم در محیط مجازی ثبت شود.
+    دوربین‌های هدست این ردیاب‌ها را می‌بینند و با الگوریتم‌های بینایی ماشین جای آن‌ها را در فضا پیدا می‌کنند.
+  </p></div>
+</section>
+
+<!-- ============ F6 cameras ============ -->
+<section class="slide fullimg">
+  <div class="head"><span class="who f">فرشته</span><h2>دوربین‌ها و حسگرها: هر کدام چه می‌کند؟</h2></div>
+  <div class="body" style="grid-template-columns: 1fr 1.8fr">
+    <div class="content">
+      <table>
+        <tr><th>جزء</th><th>کار</th></tr>
+        <tr><td>دوربین‌های ردیابی (۴)</td><td>جای سر و کنترلرها در فضا</td></tr>
+        <tr><td>دوربین‌های عبوری (۲)</td><td>دیدن دنیای واقعی از داخل هدست</td></tr>
+        <tr><td>حسگر عمق</td><td>فاصله تا اجسام</td></tr>
+        <tr><td>دوربین‌های ردیاب چشم (۲)</td><td>جهت نگاه هر چشم</td></tr>
+        <tr><td>تابنده فروسرخ (IR)</td><td>نور نامرئی برای دیدن بهتر چشم و ردیابی</td></tr>
+      </table>
+    </div>
+    <figure class="pic" data-src="images/fereshteh/vive-cameras.png" data-hint="تصویر پیدا نشد.">
+      <figcaption>جای دوربین‌ها و حسگرها</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    این تصویر نشان می‌دهد هر دوربین کجاست. چهار دوربین ردیابی جای سر و کنترلرها را پیدا می‌کنند. دو دوربین عبوری تصویر دنیای واقعی را نشان می‌دهند.
+    برای ما مهم‌ترین بخش، دو دوربین ردیاب چشم در داخل هدست است. این دوربین‌ها با کمک نور فروسرخ، که برای ما نامرئی است، تصویر چشم را می‌گیرند و جهت نگاه را حساب می‌کنند.
+    به همین دلیل آرایش چشم یا لنز طبی گاهی ردیابی را سخت می‌کند.
+  </p></div>
+</section>
+
+<!-- ============ F7 video 2 ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>ویدیو: ردیابی چشم چطور کار می‌کند؟</h2></div>
+  <div class="body one">
+    <div class="video">
+      <video class="clip" src="videos/eye-tracking.mp4" controls playsinline preload="metadata"></video>
+    </div>
+  </div>
+  <div class="notes"><p>
+    این ویدیوی کوتاه فناوری ردیابی چشم را نشان می‌دهد. هم‌زمان با پخش، اسلاید بعد را روایت کنید. پیش از کارگاه آن را دانلود کنید تا بدون اینترنت هم پخش شود.
+  </p></div>
+</section>
+
+<!-- ============ F-measure ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>با ردیاب چشم در VR چه چیزی را می‌سنجیم؟</h2></div>
+  <div class="body one"><div class="grid2" style="grid-template-columns:1fr">
+    <div class="card"><h3>پرسش‌هایی که جواب می‌دهیم</h3><ul>
+      <li>فرد کجا را نگاه می‌کند؟</li>
+      <li>چقدر به هر محرک نگاه می‌کند؟</li>
+      <li>چه چیزی توجه او را جذب می‌کند؟</li>
+      <li>آیا هدف را می‌بیند؟</li>
+      <li>توجه چطور بین محرک‌ها تقسیم می‌شود؟</li>
+      <li>نگاه کی از یک محرک به محرک دیگر می‌رود؟</li></ul></div>
+  </div></div>
+  <div class="notes"><p>
+    وقتی ردیاب چشم را با واقعیت مجازی ترکیب می‌کنیم، فرد را در یک محیط مجازی می‌گذاریم، محرک نشان می‌دهیم و ثبت می‌کنیم: کجا نگاه می‌کند، چقدر به هر محرک نگاه می‌کند، چه چیزی توجهش را جذب می‌کند و آیا هدف را می‌بیند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>AOI را اینجا فقط به‌صورت مفهومی تعریف کن؛ مرضیه ساختنش را نشان می‌دهد.</li></ul></div></div>
+</section>
+
+<!-- ============ F-fix ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>تثبیت، پرش و مسیر نگاه</h2></div>
+  <div class="body one"><div class="grid2">
+    <div class="card"><h3>تثبیت (Fixation)</h3><p>ماندن نگاه روی یک نقطه یا ناحیه برای مدتی</p><ul>
+      <li>تعداد تثبیت‌ها</li><li>میانگین مدت تثبیت</li><li>کل زمان نگاه در یک ناحیه (<span class="en">Dwell time</span>)</li><li>زمان تا اولین تثبیت</li></ul></div>
+    <div class="card warn"><h3>پرش (Saccade)</h3><p>حرکت تند چشم از یک نقطه به نقطه دیگر</p><ul>
+      <li>تعداد پرش‌ها</li><li>دامنه (چقدر دور)</li><li>سرعت</li><li>جهت جابه‌جایی نگاه</li></ul></div>
+    <div class="card green"><h3>مسیر نگاه (Scanpath)</h3><p>ترتیب تثبیت‌ها و پرش‌ها در طول زمان: نگاه از کجا شروع شد و به کجا رسید.</p></div>
+    <div class="card"><h3>ناحیه مورد علاقه (AOI)</h3>
+      <p>بخشی از صحنه که برای ما مهم است؛ مثلاً یک شیء روی میز.</p>
+      <p style="margin-top:.6rem">بیشتر شاخص‌ها <b>برای هر AOI</b> حساب می‌شوند: «چقدر به این شیء نگاه کرد؟»</p>
+      <p class="muted" style="margin-top:.6rem">در بخش Unity می‌بینیم AOI چطور ساخته می‌شود.</p></div>
+  </div></div>
+  <div class="notes"><p>
+    برای سنجیدن این‌ها از چند اصطلاح استاندارد استفاده می‌کنیم. تثبیت یعنی نگاه مدتی روی یک نقطه یا ناحیه بماند. از تثبیت‌ها شاخص‌هایی مثل تعداد تثبیت، میانگین مدت آن، کل زمان نگاه در یک ناحیه و زمان تا اولین تثبیت به دست می‌آید.
+    پرش یعنی حرکت تند چشم از یک نقطه به نقطه دیگر. شاخص‌های آن تعداد، دامنه، سرعت و جهت پرش‌ها هستند.
+    اگر تثبیت‌ها و پرش‌ها را به ترتیب زمان کنار هم بگذاریم، مسیر نگاه به دست می‌آید.
+    برای حساب کردن این شاخص‌ها، صحنه را به چند ناحیه مهم تقسیم می‌کنیم که به آن‌ها AOI یا ناحیه مورد علاقه می‌گوییم؛ مثلاً هر شیء روی میز یک AOI است.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>هر اصطلاح: یک تعریف + یک مثال.</li><li>مسیر نگاه را هم معرفی کن؛ مرضیه خروجی آن را نشان می‌دهد.</li></ul></div></div>
+</section>
+
+<!-- ============ F-attn ============ -->
+<section class="slide">
+  <div class="head"><span class="who f">فرشته</span><h2>نگاه کردن همیشه یعنی توجه کردن نیست</h2></div>
+  <div class="body one"><div class="grid2" style="grid-template-columns:1fr">
+    <div class="card green"><h3>راه‌حل: انتخاب ویژگی‌های مناسب و ترکیب با شاخص‌های رفتاری</h3><ul>
+      <li>انتخاب ویژگی‌های (فیچرهای) مناسب برای سؤال پژوهش</li>
+      <li>زمان واکنش</li><li>درصد پاسخ درست (Hit rate)</li><li>درصد خطا</li></ul>
+      <p style="margin-top:.6rem">شاخص‌های چشم + شاخص‌های رفتاری = تصویر کامل‌تر از توجه</p></div>
+  </div></div>
+  <div class="notes"><p>
+    یک نکته مهم: نگاه کردن به یک نقطه همیشه به معنای توجه به آن نیست. برای همین باید ویژگی‌های مناسب را برای سؤال پژوهش انتخاب کنیم و در آخر، شاخص‌های ردیابی چشم را با شاخص‌های رفتاری مثل زمان واکنش، درصد پاسخ درست و درصد خطا ترکیب می‌کنیم تا توجه را بهتر بسنجیم.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>مثال دانشجو را بگو؛ مخاطب آن را به خاطر می‌سپارد.</li></ul></div></div>
+</section>
+
+<!-- ============ F8 architecture ============ -->
+<section class="slide fullimg">
+  <div class="head"><span class="who f">فرشته</span><h2>مسیر داده نگاه: از چشم تا خروجی</h2></div>
+  <div class="body" style="grid-template-columns: 1.3fr 1fr">
+    <div class="content">
+      <div class="layers">
+        <div class="l"><b>۱. هدست و دوربین‌های چشم</b><p>تصویر چشم گرفته و جهت نگاه حساب می‌شود.</p></div>
+        <div class="arrow">↓</div>
+        <div class="l"><b>۲. نرم‌افزار HTC (VIVE OpenXR / Wave SDK)</b><p>داده چشم را در اختیار برنامه‌ها می‌گذارد.</p></div>
+        <div class="arrow">↓</div>
+        <div class="l"><b>۳. OpenXR</b><p>زبان مشترک استاندارد بین برنامه و هر هدست VR</p></div>
+        <div class="arrow">↓</div>
+        <div class="l"><b>۴. Unity (یا Unreal)</b><p>ساخت تسک آزمایش و خواندن داده نگاه</p></div>
+        <div class="arrow">↓</div>
+        <div class="l"><b>۵. برنامه آزمایش ما</b><p>اجرا روی هدست و ثبت نگاه، هدف و زمان واکنش</p></div>
+        <div class="arrow">↓</div>
+        <div class="l" style="border-color: var(--accent2)"><b>۶. خروجی</b><p>فایل داده، نقشه حرارتی، مسیر نگاه، تحلیل AOI و شاخص‌ها</p></div>
+      </div>
+    </div>
+    <figure class="pic" data-src="images/fereshteh/eye-tracking-architecture.jpeg" data-hint="تصویر پیدا نشد.">
+      <figcaption>معماری سامانه ردیابی چشم</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    این تصویر کل مسیر را از چشم تا خروجی نشان می‌دهد. دوربین‌های داخل هدست چشم را می‌بینند و جهت نگاه را حساب می‌کنند. نرم‌افزار HTC این داده را در اختیار برنامه‌ها می‌گذارد.
+    OpenXR یک زبان مشترک است تا برنامه بتواند با هر هدستی کار کند. روی آن، با Unity تسک آزمایش را می‌سازیم. برنامه آزمایش روی هدست اجرا می‌شود و نگاه را ثبت می‌کند.
+    در آخر، از این داده خروجی‌هایی مثل نقشه حرارتی و مسیر نگاه می‌سازیم. حالا مرضیه همین مسیر را در عمل نشان می‌دهد: از Unity تا داده.
+  </p></div>
+</section>
+
+<!-- ============ H-D ============ -->
+<section class="slide title-slide">
+  <span class="who big h">هانیه</span>
+  <h1>طراحی آزمایش:<br>تسک جستجوی دیداری</h1>
+  <p class="sub">سؤال پژوهش — ساختار کوشش‌ها و بلوک‌ها — محیط و محرک‌ها</p>
+  <div class="road"><div class="rs f done"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h on"><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m "><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m "><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+  <div class="notes"><p>
+    حالا که با هدست آشنا شدیم، ببینیم با آن چه آزمایشی طراحی کرده‌ایم. اول طرح آزمایش را می‌گویم؛ بعد مرضیه نشان می‌دهد این طرح در Unity چطور ساخته می‌شود.
+  </p></div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>معرفی پروژه: تسک جستجوی دیداری در واقعیت مجازی</h2></div>
+  <div class="body">
+    <div class="content">
+      <p>شرکت‌کننده باید یک <b>شیء هدف</b> را میان اشیای دیگر پیدا کند و آن را <b>بردارد</b>. در همین حین، نگاه و رفتار او ثبت می‌شود.</p>
+      <table style="margin-top:1rem">
+        <tr><td>هدف</td><td class="v">1</td></tr>
+        <tr><td>عوامل مزاحم مرتبط</td><td class="v">4</td></tr>
+        <tr><td>عوامل مزاحم خنثی</td><td class="v">11</td></tr>
+        <tr><td>کل اشیا در هر کوشش</td><td class="v">16</td></tr>
+      </table>
+    </div>
+    <figure class="pic" data-src="images/analysis/vr-table-scene.png" data-hint="عکس صحنه پیدا نشد.">
+      <figcaption>صحنه آزمایش: میز و اشیای روی آن</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    حالا پروژه خودمان را معرفی می‌کنم. تسک ما جستجوی دیداری است. در هر کوشش، شانزده شیء روی میز ظاهر می‌شود. یکی هدف است و شرکت‌کننده باید آن را پیدا کند و با کنترلر بردارد.
+    چهار شیء «مرتبط» هستند؛ یعنی از همان خانواده هدف‌اند و ممکن است حواس را پرت کنند. یازده شیء دیگر «خنثی» هستند.
+    سؤال پژوهشی: آیا اشیای مرتبط بیشتر از اشیای خنثی توجه را جذب می‌کنند؟ ردیاب چشم به ما می‌گوید شخص پیش از پیدا کردن هدف به کجاها نگاه کرده است.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>سؤال پژوهشی را واضح بگو؛ بقیه کارگاه به آن برمی‌گردد.</li><li>۱ هدف + ۴ مرتبط + ۱۱ خنثی = ۱۶ شیء.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> هدف را چطور به شرکت‌کننده می‌گویید؟<br><b>ج:</b> یک نسخه از هدف بالای میز نمایش داده می‌شود؛ شرکت‌کننده باید نمونه روی میز را بردارد.</p></div></div>
+</section>
+
+<!-- ============ 5b ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>ساختار آزمایش</h2></div>
+  <div class="body one">
+    <div class="content">
+      <table class="wide">
+        <tr><td>کوشش‌های تمرینی</td><td class="v">5</td></tr>
+        <tr><td>کوشش‌های اصلی</td><td class="v">40</td></tr>
+        <tr><td>بلوک‌ها × کوشش در هر بلوک</td><td class="v">2 × 20</td></tr>
+        <tr><td>حداکثر زمان هر کوشش</td><td class="v">15 s</td></tr>
+        <tr><td>فاصله بین کوشش‌ها</td><td class="v">2 s</td></tr>
+        <tr><td>استراحت بین بلوک‌ها</td><td class="v">180 s</td></tr>
+      </table>
+      <div class="flow" style="margin-top:1rem">
+        <span class="step">انتخاب هدف</span><span class="arrow">←</span><span class="step">انتخاب مزاحم‌ها</span><span class="arrow">←</span>
+        <span class="step">ساخت اشیا</span><span class="arrow">←</span><span class="step">جستجو</span><span class="arrow">←</span>
+        <span class="step">برداشتن یا پایان زمان</span><span class="arrow">←</span><span class="step">پاک کردن صحنه</span>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><p>
+    آزمایش با پنج کوشش تمرینی شروع می‌شود تا شرکت‌کننده با محیط و کنترلر آشنا شود. بعد چهل کوشش اصلی در دو بلوک بیست‌تایی داریم و بین دو بلوک سه دقیقه استراحت است.
+    هر کوشش حداکثر پانزده ثانیه است. اگر هدف پیدا نشود، کوشش با «پایان زمان» تمام می‌شود. بین کوشش‌ها دو ثانیه فاصله است.
+    همه این عددها قابل تغییرند؛ مرضیه نشان می‌دهد در Unity کجا تنظیم می‌شوند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>۵ تمرینی + ۴۰ اصلی در ۲ بلوک.</li><li>۱۵ ثانیه سقف، ۲ ثانیه فاصله، ۱۸۰ ثانیه استراحت.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> چرا کوشش تمرینی؟<br><b>ج:</b> تا یادگیری کار با محیط روی داده اصلی اثر نگذارد. داده تمرینی جدا علامت می‌خورد.</p></div></div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>طراحی محیط و محرک‌های آزمایش</h2></div>
+  <div class="body one">
+    <div class="content">
+      <div class="grid2" style="gap:2vw">
+        <div class="card"><h3>صحنه</h3><p>میز ساده و ثابت؛ فقط اشیا تغییر می‌کنند.</p></div>
+        <div class="card"><h3>اشیا</h3><p>مدل‌های سه‌بعدی وسایل خانه</p></div>
+        <div class="card green"><h3>خانواده</h3><p>هم‌خانواده هدف = مزاحم <b>مرتبط</b></p></div>
+        <div class="card warn"><h3>چیدمان</h3><p>جای اشیا تصادفی؛ فاصله دست‌کم <b>۳٫۵ درجه</b> از دید چشم</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><p>
+    محیط را عمداً ساده نگه داشتیم: یک میز و چند شیء. اگر محیط شلوغ باشد، نمی‌فهمیم نگاه به خاطر تسک جابه‌جا شده یا به خاطر چیزهای اطراف.
+    اشیا مدل‌های سه‌بعدی وسایل خانه‌اند و هر کدام به یک خانواده تعلق دارند؛ مثلاً بطری‌ها. هم‌خانواده‌های هدف، مزاحم مرتبط هستند.
+    جای اشیا در هر کوشش تصادفی است تا شرکت‌کننده جای هدف را حفظ نکند. فاصله اشیا هم بر اساس زاویه دید است، نه سانتی‌متر؛ چون دقت ردیاب چشم با درجه سنجیده می‌شود.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>محیط ساده = متغیرهای مزاحم کمتر.</li><li>خانواده اشیا = تعریف مزاحم مرتبط.</li><li>فاصله بر حسب درجه، نه سانتی‌متر.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> چرا فاصله بر حسب درجه؟<br><b>ج:</b> چون خطای ردیاب با درجه سنجیده می‌شود. اگر اشیا از خطای ردیاب به هم نزدیک‌تر باشند، نمی‌فهمیم به کدام نگاه شده است.</p></div></div>
+</section>
+
+<!-- ============ M-A ============ -->
+<section class="slide title-slide">
+  <span class="who big m">مرضیه</span>
+  <h1>از Unity تا داده:<br>ساخت آزمایش در Unity</h1>
+  <p class="sub">ابزارها — محیط Unity — AOI — کد ثبت نگاه</p>
+  <div class="road"><div class="rs f done"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m on"><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m "><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+  <div class="notes"><p>
+    حالا که با سخت‌افزار و قابلیت‌های هدست آشنا شدیم، به مرحله استفاده از آن می‌رسیم: برای ساختن یک آزمایش، طراحی محیط سه‌بعدی و جمع‌آوری داده ردیابی چشم، از کجا شروع کنیم؟
+    هانیه طرح آزمایش را گفت؛ حالا می‌بینیم آن را در Unity چطور ساختیم: ابزارها، محیط Unity، AOI و کدی که نگاه را ثبت می‌کند. هر چیزی را در خود Unity هم نشان می‌دهم.
+  </p></div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>از هدست به Unity: روشن کردن ردیاب چشم</h2></div>
+  <div class="body" style="grid-template-columns: 1fr 1.7fr">
+    <div class="content">
+      <p>داده چشم چطور به <b>برنامه ما</b> می‌رسد؟</p>
+      <div class="card" style="margin-top:1rem">
+        <h3>ردیاب چشم به Unity چه می‌دهد؟</h3>
+        <ul><li>مبدأ نگاه (<span class="en">Gaze Origin</span>)</li><li>جهت نگاه (<span class="en">Gaze Direction</span>)</li><li>در هر فریم</li></ul>
+      </div>
+      <div class="card warn" style="margin-top:1rem">
+        <h3>یک تنظیم حیاتی</h3>
+        <p><span class="en">Eye Gaze Interaction Profile</span> باید در فهرست <span class="en">Enabled Interaction Profiles</span> باشد؛ وگرنه <b>هیچ داده چشمی</b> نداریم.</p>
+      </div>
+    </div>
+    <figure class="pic" data-src="images/02-xr-plugin.png"
+      data-hint="مسیر <code>Edit › Project Settings › XR Plug-in Management › OpenXR</code> را باز کنید (تب Android). از فهرست Feature Groups و گزینه‌های VIVE، مثل Eye Gaze Interaction، عکس بگیرید.">
+      <figcaption>Project Settings › XR Plug-in Management › OpenXR</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    فرشته هدست و دوربین‌های چشم آن را معرفی کرد و مسیر داده را نشان داد. حالا می‌خواهیم ببینیم این داده در عمل چطور به برنامه ما می‌رسد.
+    ردیاب چشم به Unity دو چیز می‌دهد: نگاه از کجا شروع می‌شود و به کدام جهت است. این داده در هر فریم می‌آید.
+    در این تصویر از Unity، در فهرست Enabled Interaction Profiles، خط Eye Gaze Interaction Profile را می‌بینید؛ با این خط ردیابی چشم روشن می‌شود. اگر این گزینه روشن نباشد، برنامه اجرا می‌شود ولی هیچ داده نگاهی ثبت نمی‌شود؛ یکی از رایج‌ترین اشتباه‌ها همین است.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>در Unity: <span class="en">Edit › Project Settings › XR Plug-in Management › OpenXR</span>، تب Android.</li><li>در <span class="en">Enabled Interaction Profiles</span>، خط <span class="en">Eye Gaze Interaction Profile</span> را نشان بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>سخت‌افزار را دوباره معرفی نکن؛ فرشته گفته است.</li><li>خروجی ردیاب: مبدأ نگاه و جهت نگاه، در هر فریم.</li><li>اگر Eye Gaze در OpenXR روشن نباشد، هیچ داده چشمی نداریم.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> نرخ نمونه‌برداری ردیاب چقدر است؟<br><b>ج:</b> برنامه ما در هر فریم یک نمونه ثبت می‌کند؛ روی هدست حدود ۹۰ نمونه در ثانیه. عدد دقیق سخت‌افزار را از مشخصات HTC بگویید.</p></div></div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>ابزارهای نرم‌افزاری مورد استفاده</h2></div>
+  <div class="body one">
+    <div class="content">
+      <table class="wide">
+        <tr><th>ابزار</th><th>چیست؟</th><th>کاربرد در پروژه</th></tr>
+        <tr><td class="en">Unity 6 (6000.2.8)</td><td>موتور ساخت بازی و محیط‌های سه‌بعدی</td><td>ساخت صحنه و اجرای آزمایش</td></tr>
+        <tr><td class="en">C#</td><td>زبان برنامه‌نویسی ساخت مایکروسافت</td><td>نوشتن منطق آزمایش</td></tr>
+        <tr><td class="en">OpenXR</td><td>استاندارد باز برای ارتباط نرم‌افزار با هر هدست VR</td><td>اتصال Unity به هدست</td></tr>
+        <tr><td class="en">VIVE OpenXR</td><td>افزونه رسمی HTC روی OpenXR</td><td>گرفتن داده چشم</td></tr>
+        <tr><td class="en">XR Interaction Toolkit</td><td>بسته رسمی Unity برای تعامل در VR</td><td>برداشتن اشیا با کنترلر</td></tr>
+        <tr><td class="en">Input System</td><td>سیستم Unity برای خواندن ورودی‌ها (کنترلر، صفحه‌کلید، نگاه)</td><td>خواندن جهت نگاه</td></tr>
+        <tr><td class="en">Python</td><td>زبان برنامه‌نویسی رایگان و رایج در علم داده</td><td>تحلیل داده و رسم نمودار</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="notes"><p>
+    این‌ها ابزارهایی هستند که استفاده کردیم. Unity موتور اصلی است؛ همان نرم‌افزاری که برای ساخت بازی هم به کار می‌رود.
+    منطق آزمایش را با زبان C# نوشتیم. OpenXR زبان مشترک Unity با هدست‌هاست و VIVE OpenXR افزونه‌ای است که داده چشم را از این هدست خاص می‌گیرد.
+    XR Interaction Toolkit کمک می‌کند شرکت‌کننده اشیا را با کنترلر بردارد. در آخر، تحلیل داده را با Python انجام دادیم.
+    در Package Manager می‌بینید همه این بسته‌ها به پروژه اضافه شده‌اند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>(تصویر در اسلاید بعد) <span class="en">Window › Package Manager</span> را باز کن و فیلتر را روی <span class="en">In Project</span> بگذار.</li><li>روی OpenXR، VIVE OpenXR، XR Interaction Toolkit و Input System کلیک کن تا نسخه‌ها دیده شوند.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>Unity موتور است، C# زبان است، OpenXR پل بین Unity و هدست است.</li><li>VIVE OpenXR داده چشم این هدست خاص را می‌دهد.</li><li>تحلیل جدا از Unity و با Python انجام می‌شود.</li></ul></div></div>
+</section>
+
+<!-- ============ 3pm: Package Manager ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>بسته‌های پروژه در Package Manager</h2></div>
+  <div class="body one" style="align-items:start">
+    <div class="content">
+      <figure class="pic" data-src="images/03-package-manager.png" data-hint="تصویر پیدا نشد." style="height:auto">
+        <figcaption><span class="en">Window › Package Manager › In Project</span></figcaption></figure>
+      <div class="grid3" style="margin-top:2vh">
+        <div class="card"><h3><span class="en">VIVE OpenXR Plugin</span></h3><p>از HTC؛ قابلیت‌های VIVE، از جمله <b>Eye Gaze</b></p></div>
+        <div class="card"><h3><span class="en">OpenXR Plugin</span></h3><p>از Unity؛ اتصال به استاندارد OpenXR</p></div>
+        <div class="card"><h3><span class="en">Input System</span></h3><p>خواندن ورودی‌ها، از جمله نگاه</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><p>
+    این پنجره Package Manager در Unity است و بسته‌های نصب‌شده در پروژه را نشان می‌دهد. سه بسته مهم را مشخص کرده‌ام.
+    VIVE OpenXR Plugin را HTC ساخته و قابلیت‌های هدست‌های VIVE را اضافه می‌کند؛ در توضیح آن می‌بینید Eye Gaze یکی از آن‌هاست. OpenXR Plugin را خود Unity ساخته و Unity را به استاندارد OpenXR وصل می‌کند.
+    Input System هم ورودی‌ها، از جمله جهت نگاه، را می‌خواند. بسته مدل‌های سه‌بعدی وسایل خانه هم از Asset Store آمده است.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li><span class="en">Window › Package Manager</span>، فیلتر <span class="en">In Project</span>.</li><li>روی VIVE OpenXR Plugin کلیک کن و در توضیح، Eye Gaze را نشان بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>OpenXR Plugin (Unity) + VIVE OpenXR Plugin (HTC) = داده چشم.</li><li>نسخه بسته‌ها مهم است؛ ناسازگاری نسخه‌ها پروژه را خراب می‌کند.</li></ul></div></div>
+</section>
+
+<!-- ============ 3a: why Unity ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>گزینه‌های ساخت آزمایش VR</h2></div>
+  <div class="body one">
+    <div class="content">
+      <table class="wide">
+        <tr><th>ابزار</th><th>چیست؟</th><th>زبان</th><th>نقطه قوت</th><th>نقطه ضعف برای ما</th></tr>
+        <tr class="hl"><td class="en">Unity</td><td>موتور بازی‌سازی پرکاربرد</td><td class="en">C#</td><td>پشتیبانی رسمی VIVE و ردیاب چشم</td><td>گرافیک ضعیف‌تر از Unreal</td></tr>
+        <tr><td class="en">Unreal Engine</td><td>موتور بازی‌سازی شرکت Epic Games</td><td class="en">C++ / Blueprints</td><td>گرافیک بسیار واقع‌گرایانه</td><td>سنگین برای هدست مستقل</td></tr>
+        <tr><td class="en">Godot</td><td>موتور بازی‌سازی رایگان و متن‌باز</td><td class="en">GDScript</td><td>رایگان و سبک</td><td>پشتیبانی کم از ردیاب چشم</td></tr>
+        <tr><td class="en">Vizard</td><td>نرم‌افزار تجاری ساخت VR برای پژوهش (WorldViz)</td><td class="en">Python</td><td>ساخته‌شده برای پژوهش</td><td>پولی</td></tr>
+        <tr><td class="en">PsychoPy</td><td>نرم‌افزار رایگان ساخت آزمایش‌های روانشناسی</td><td class="en">Python</td><td>استاندارد آزمایش‌های روانشناسی</td><td>برای صفحه نمایش؛ VR محدود</td></tr>
+      </table>
+      <p class="muted" style="margin-top:.8rem"><span class="en">Blueprints</span>: برنامه‌نویسی دیداری در Unreal، با وصل کردن جعبه‌ها به جای نوشتن کد. <span class="en">GDScript</span>: زبان ساده مخصوص Godot، شبیه Python.</p>
+    </div>
+  </div>
+  <div class="notes"><p>
+    سؤال طبیعی این است که چرا Unity؟ برای ساخت محیط VR چند گزینه داریم. Unreal Engine گرافیک بسیار واقعی دارد، ولی سنگین است و روی هدستی که خودش برنامه را اجرا می‌کند کند می‌شود. زبانش هم C++ است که سخت‌تر است.
+    Godot رایگان و سبک است، ولی پشتیبانی آن از ردیاب چشم و هدست‌های VR هنوز کم است. Vizard مخصوص پژوهش ساخته شده، ولی پولی است.
+    PsychoPy را بیشتر روانشناس‌ها می‌شناسند؛ عالی است، ولی برای صفحه نمایش ساخته شده و VR در آن محدود است.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>هر ابزار نقطه قوت دارد؛ انتخاب به هدف پژوهش و هدست بستگی دارد.</li><li>Unreal: گرافیک قوی ولی سنگین. Godot: سبک ولی پشتیبانی کم از ردیاب چشم.</li><li>Vizard: پژوهشی ولی پولی. PsychoPy: عالی برای صفحه نمایش.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> برای آزمایش روی مانیتور هم Unity لازم است؟<br><b>ج:</b> نه. برای آزمایش‌های صفحه نمایش، PsychoPy یا نرم‌افزار خود ردیاب ساده‌تر است.</p></div></div>
+</section>
+
+<!-- ============ 3a2: why we chose Unity ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>چرا Unity را انتخاب کردیم؟</h2></div>
+  <div class="body one" style="align-items:start">
+    <div class="content">
+      <div class="grid2">
+        <ul class="big">
+          <li>افزونه رسمی <span class="en">VIVE OpenXR</span> برای داده چشم</li>
+          <li>ساخت مستقیم برنامه برای هدست</li>
+          <li>رایگان برای پژوهش (نسخه Personal)</li>
+        </ul>
+        <ul class="big">
+          <li>مدل‌های آماده در <span class="en">Asset Store</span><span class="sm">فروشگاه مدل‌ها و ابزارهای Unity</span></li>
+          <li>ابزارهای پژوهشی مثل <span class="en">UXF</span><span class="sm">ابزار رایگان برای ساخت کوشش و بلوک و ثبت داده</span></li>
+          <li>جامعه بزرگ و نسخه‌های پایدار <span class="en">LTS</span></li>
+        </ul>
+      </div>
+      <figure class="pic" data-src="images/03a-unity-hub.png" data-hint="تصویر پیدا نشد." style="height:auto;margin-top:2vh">
+        <figcaption>پروژه ما در Unity Hub — نسخه <span class="en">6000.2.8</span></figcaption></figure>
+    </div>
+  </div>
+  <div class="notes"><p>
+    ما Unity را انتخاب کردیم، چون HTC برای همین هدست یک افزونه رسمی Unity دارد که داده چشم را می‌دهد. برنامه را مستقیم برای هدست می‌سازیم.
+    مدل‌های سه‌بعدی آماده زیادی دارد؛ اشیای آزمایش ما هم از همین‌جا آمده‌اند. برای پژوهش رایگان است و جامعه بزرگی پشت آن است.
+    نسخه LTS یعنی پشتیبانی بلندمدت؛ برای پژوهش مهم است که نسخه وسط کار عوض نشود.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>Unity Hub را نشان بده: پروژه و نسخه <span class="en">6000.2.8</span>.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>دلیل اصلی: افزونه رسمی HTC برای داده چشم در Unity.</li><li>LTS یعنی نسخه پایدار؛ وسط پژوهش نسخه را عوض نمی‌کنیم.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> Unity رایگان است؟<br><b>ج:</b> نسخه Personal برای افراد و گروه‌هایی که درآمدشان زیر سقف Unity است رایگان است. شرایط مؤسسه را از سایت Unity بررسی کنید.</p></div></div>
+</section>
+
+<!-- ============ 3b: why C# ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>چرا C#؟</h2></div>
+  <div class="body">
+    <div class="content">
+      <ul class="big">
+        <li><b>C#</b> = زبان Unity</li>
+        <li>اجرای آزمایش: <b>بدون کد</b></li>
+        <li>تغییر تنظیمات: فقط <b>Inspector</b></li>
+        <li>ساختن تسک جدید: C# مقدماتی</li>
+      </ul>
+<pre style="margin-top:1rem"><span class="k">public float</span> trialDuration = <span class="n">15f</span>;</pre>
+      <p class="muted" style="margin-top:.6rem">این خط کد = یک خانه در Inspector</p>
+    </div>
+    <figure class="pic" data-src="images/03b-csharp-editor.png"
+      data-hint="فایل <code>Assets/Scripts/GameManager.cs</code> را در VS Code باز کنید (خطوط <code>Trial Structure</code> و <code>Timing</code>) و کنار آن Inspector شیء <code>GameManager</code> را بگذارید. از هر دو با هم عکس بگیرید.">
+      <figcaption><span class="en">GameManager.cs</span>: همه تنظیمات آزمایش، متغیرهای public</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    C# زبان برنامه‌نویسی Unity است؛ پس وقتی Unity را انتخاب کردیم، زبان هم انتخاب شد.
+    خبر خوب برای پژوهشگرها این است که برای اجرای آزمایش و حتی برای تغییر تنظیمات آن، لازم نیست کد بنویسید.
+    در این تصویر می‌بینید: هر عددی که در کد به شکل public تعریف شده، مثل زمان هر کوشش، خودش در Inspector ظاهر می‌شود. پژوهشگر فقط عدد را عوض می‌کند.
+    برای ساختن یک تسک تازه، C# مقدماتی لازم است. در پروژه‌های بین‌رشته‌ای معمولاً پژوهشگر طراحی می‌کند و برنامه‌نویس می‌سازد؛ مهم این است که هر دو زبان مشترک داشته باشند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>فایل <span class="en">GameManager.cs</span> را باز کن و خط <span class="en">trialDuration = 15f</span> را نشان بده.</li><li>به Unity برگرد و همان عدد را در Inspector شیء GameManager نشان بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>برای اجرا و تنظیم، کد لازم نیست.</li><li>یک متغیر public در کد = یک خانه در Inspector.</li><li>برای تسک جدید: C# مقدماتی، یا همکاری با یک برنامه‌نویس.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> از کجا C# و Unity را یاد بگیریم؟<br><b>ج:</b> سایت رایگان Unity Learn آموزش‌های قدم‌به‌قدم دارد. برای شروع، دوره‌های مقدماتی آن کافی است.</p></div></div>
+</section>
+
+<!-- ============ 3c: Python libraries ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>Python و کتابخانه‌های تحلیل داده</h2></div>
+  <div class="body one">
+    <div class="content">
+      <table class="wide">
+        <tr><th>کتابخانه</th><th>چیست؟</th><th>کاربرد در پروژه ما</th></tr>
+        <tr><td class="en">NumPy</td><td>محاسبات عددی سریع با آرایه‌ها و بردارها</td><td>محاسبه زاویه و سرعت چشم برای پیدا کردن تثبیت‌ها</td></tr>
+        <tr><td class="en">Matplotlib</td><td>رایج‌ترین کتابخانه رسم نمودار در Python</td><td>رسم نقشه حرارتی و مسیر نگاه</td></tr>
+        <tr><td class="en">SciPy</td><td>ابزارهای علمی: آمار، پردازش سیگنال و تصویر</td><td>نرم کردن (هموارسازی) نقشه حرارتی</td></tr>
+        <tr><td class="en">Pillow</td><td>کار با تصویر: باز کردن، تغییر اندازه، ذخیره</td><td>باز کردن تصویر صحنه و کشیدن مسیر نگاه روی آن</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="notes"><p>
+    تحلیل داده را جدا از Unity و با Python انجام دادیم، چون رایگان است و در پژوهش خیلی رایج است.
+    فقط چهار کتابخانه آماده استفاده کردیم. NumPy برای محاسبه با اعداد است؛ با آن زاویه و سرعت چشم را حساب می‌کنیم. Matplotlib نمودار می‌کشد. SciPy ابزارهای علمی دارد و ما با آن نقشه حرارتی را نرم کردیم. Pillow با تصویر کار می‌کند و مسیر نگاه را روی تصویر صحنه می‌کشد.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۲ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>در ترمینال: <span class="en">Analysis/.venv/bin/python Analysis/gaze_heatmap.py "Analysis/fake_data/EyeTracking_*.csv"</span></li><li>تصویر خروجی را باز کن.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>برای هر کتابخانه یک جمله: چیست و ما با آن چه کردیم.</li><li>CSV در هر نرم‌افزار آماری باز می‌شود.</li></ul></div></div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>آشنایی با محیط Unity</h2></div>
+  <div class="body" style="grid-template-columns: 1fr 1.9fr">
+    <div class="content">
+      <h3>پنجره‌های اصلی</h3>
+      <ul>
+        <li><span class="en">Hierarchy</span>: اشیای صحنه</li>
+        <li><span class="en">Scene</span>: ساختن محیط</li>
+        <li><span class="en">Game</span>: دید شرکت‌کننده</li>
+        <li><span class="en">Inspector</span>: تنظیمات شیء</li>
+        <li><span class="en">Project</span>: فایل‌ها</li>
+        <li><span class="en">Console</span>: پیام‌ها و خطاها</li>
+      </ul>
+    </div>
+    <figure class="pic" data-src="images/04-editor.png"
+      data-hint="ادیتور Unity را با صحنه <code>Main VR Scene</code> باز کنید و از کل پنجره عکس بگیرید، طوری که Scene، Hierarchy، Inspector و Project همه دیده شوند. بهتر است روی هر پنجره یک برچسب بگذارید.">
+      <figcaption>ادیتور Unity 6 با صحنه <span class="en">Main VR Scene</span></figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    این نمای کلی Unity است. در وسط، پنجره Scene است که محیط را آنجا می‌سازیم. Game همان چیزی است که شرکت‌کننده می‌بیند.
+    سمت چپ، Hierarchy فهرست همه چیزهای داخل صحنه است؛ مثلاً میز، نور، دوربین و مدیر آزمایش. سمت راست، Inspector تنظیمات چیزی است که انتخاب کرده‌ایم.
+    پایین، Project همه فایل‌های پروژه را نشان می‌دهد. در Unity هر چیزی یک GameObject است. به هر GameObject چند Component اضافه می‌کنیم تا کاری انجام دهد.
+    اسکریپت‌های ما هم Component هستند. Prefab یک الگوی آماده است؛ مثلاً یک لیوان که می‌توانیم بارها از آن کپی بسازیم.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۶ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>صحنه <span class="en">Assets/Scenes/Main VR Scene.unity</span> را باز کن.</li><li>هر پنجره را با ماوس نشان بده: Scene، Game، Hierarchy، Inspector، Project.</li><li>در Hierarchy روی <span class="en">Table</span> کلیک کن؛ در Inspector، Transform و Collider را نشان بده.</li><li>یک Prefab از پوشه Prefabs را نشان بده و بگو این «الگو» است.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>هر چیزی GameObject است؛ کارها را Component ها انجام می‌دهند.</li><li>اسکریپت ما هم یک Component است.</li><li>آرام برو؛ مخاطب‌ها بیشتر روانشناس هستند و Unity را ندیده‌اند.</li></ul></div></div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>ناحیه‌های مورد علاقه (AOI) در فضای سه‌بعدی</h2></div>
+  <div class="body" style="grid-template-columns: 1fr 1.7fr">
+    <div class="content">
+      <p>هر شیء <b>دو</b> Collider جداگانه دارد:</p>
+      <ul>
+        <li><span class="en">AOI_Collider</span>: فقط برای تشخیص نگاه (لایه <span class="en">AOI</span>)</li>
+        <li>Collider فیزیکی: فقط برای برداشتن شیء</li>
+      </ul>
+      <p class="muted">AOI کمی بزرگ‌تر از خود شیء ساخته می‌شود تا خطای کوچک ردیاب جبران شود.</p>
+      <div class="card" style="margin-top:.8rem">
+        <h3>دسته‌های AOI</h3>
+        <ul><li>هدف (<span class="en">Target</span>)</li><li>مزاحم مرتبط (<span class="en">Related</span>)</li><li>مزاحم خنثی (<span class="en">Neutral</span>)</li><li>پس‌زمینه (<span class="en">NONE</span>)</li></ul>
+      </div>
+    </div>
+    <figure class="pic big" data-src="images/07-aoi-collider.png"
+      data-hint="در حالت Play یک شیء روی میز را در Hierarchy باز کنید و فرزند <code>AOI_Collider</code> را انتخاب کنید. در Scene جعبه سبز Collider دیده می‌شود. از Scene و Inspector (Box Collider با Is Trigger و Layer = AOI) عکس بگیرید.">
+      <figcaption>جعبه سبز نازک دور لیوان = <span class="en">AOI_Collider</span></figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    فرشته گفت AOI یعنی ناحیه‌ای که برای ما مهم است. حالا ببینیم آن را چطور می‌سازیم. در مطالعات صفحه نمایش، AOI معمولاً یک مستطیل روی تصویر است. اینجا AOI یک جعبه سه‌بعدی دور هر شیء است.
+    هر شیء دو جعبه دارد: یکی فقط برای نگاه و یکی برای برداشتن با دست. اگر یک جعبه برای هر دو کار بود، با برداشتن شیء داده نگاه هم به هم می‌ریخت.
+    جعبه نگاه در یک لایه جدا به نام AOI است، و پرتو نگاه فقط به این لایه برخورد می‌کند. این جعبه کمی بزرگ‌تر از شیء است، چون ردیاب چشم همیشه کمی خطا دارد.
+    هر نمونه نگاه در یکی از این چهار دسته قرار می‌گیرد: هدف، مرتبط، خنثی، یا هیچ‌کدام.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>Play بزن و بعد Pause کن.</li><li>در Hierarchy یک شیء روی میز را باز کن و فرزند <span class="en">AOI_Collider</span> را انتخاب کن.</li><li>جعبه سبز را در Scene نشان بده.</li><li>در Inspector نشان بده: Box Collider، Is Trigger روشن، Layer = AOI.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>دو Collider جدا: یکی برای نگاه، یکی برای دست.</li><li>AOI حدود ۱۵٪ بزرگ‌تر از شیء است (Aoi Padding = 1.5 در GameManager).</li><li>پرتو نگاه فقط با لایه AOI برخورد می‌کند.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> اگر دو AOI روی هم بیفتند؟<br><b>ج:</b> پرتو به اولین جعبه‌ای که می‌خورد ثبت می‌شود. برای همین فاصله زاویه‌ای بین اشیا گذاشتیم.</p></div></div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>مرور کد: اسکریپت‌های اصلی پروژه</h2></div>
+  <div class="body one" style="align-items:start">
+    <div class="content">
+      <figure class="pic" data-src="images/08-scripts-hierarchy.png" data-hint="تصویر پیدا نشد." style="height:auto;margin-bottom:2vh">
+        <figcaption>پوشه <span class="en">Assets/Scripts</span> در پنجره Project</figcaption></figure>
+      <table>
+        <tr><th>اسکریپت</th><th>کار</th></tr>
+        <tr><td class="en">GameManager</td><td>جریان آزمایش</td></tr>
+        <tr><td class="en">GazeRaycaster</td><td>پیدا کردن شیء دیده‌شده</td></tr>
+        <tr><td class="en">IVTFixationDetector</td><td>تشخیص تثبیت</td></tr>
+        <tr><td class="en">EyeTrackingLogger</td><td>ذخیره داده</td></tr>
+        <tr><td class="en">ObjectAOI</td><td>ساخت AOI</td></tr>
+        <tr><td class="en">GrabChacker</td><td>بررسی برداشتن هدف</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="notes"><p>
+    کل منطق آزمایش در شش اسکریپت است. GameManager مغز آزمایش است: کوشش‌ها را می‌سازد، زمان را نگه می‌دارد و اشیا را می‌چیند.
+    GazeRaycaster در هر فریم نگاه را می‌خواند و می‌فهمد به کدام شیء نگاه شده است. IVTFixationDetector مشخص می‌کند آیا آن لحظه تثبیت است یا نه.
+    EyeTrackingLogger همه چیز را در فایل می‌نویسد. ObjectAOI جعبه نگاه را می‌سازد و GrabChacker می‌فهمد شرکت‌کننده هدف را برداشته یا نه.
+    در Hierarchy می‌بینید این اسکریپت‌ها روی سه شیء خالی به نام‌های GameManager، GazeManager و EyeTrackingManager قرار گرفته‌اند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>در Hierarchy روی GameManager، GazeManager و EyeTrackingManager کلیک کن و Component های هر کدام را نشان بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>شش اسکریپت؛ هر کدام یک کار.</li><li>GameManager = مغز آزمایش. GazeRaycaster + IVT = نگاه. Logger = ذخیره.</li><li>وارد جزئیات کد نشو؛ فقط «چه کاری» را بگو.</li></ul></div></div>
+</section>
+
+<!-- ============ 8b ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>کد: پرتو نگاه چطور کار می‌کند؟</h2></div>
+  <div class="body">
+    <div class="content">
+<pre><span class="c">// 1. read eye gaze</span>
+origin    = gaze.position;
+direction = gaze.rotation * forward;
+
+<span class="c">// 2. cast a ray from the eye</span>
+ray = <span class="k">new</span> <span class="t">Ray</span>(origin, direction);
+
+<span class="c">// 3. did it hit an AOI?</span>
+<span class="k">if</span> (<span class="t">Raycast</span>(ray, <span class="k">out</span> hit))
+    Log(hit.objectID);
+<span class="k">else</span>
+    Log(<span class="s">"NONE"</span>);</pre>
+      <p class="muted" style="margin-top:.6rem">کد ساده‌شده؛ کد کامل در <span class="en">GazeRaycaster.cs</span></p>
+    </div>
+    <figure class="pic big" data-src="images/08b-gazeraycaster.png"
+      data-hint="شیء <code>GazeManager</code> را انتخاب کنید و از Component <code>Gaze Raycaster</code> در Inspector عکس بگیرید: <code>Eye Pose</code>، <code>Max Distance = 10</code> و <code>Aoi Layers = AOI</code>.">
+      <figcaption>Inspector شیء <span class="en">GazeManager</span>: تنظیمات Gaze Raycaster</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    این مهم‌ترین قسمت کد است و فقط سه قدم دارد. قدم اول: از هدست می‌پرسیم نگاه از کجا شروع می‌شود و به کدام جهت است.
+    قدم دوم: از همان نقطه یک خط نامرئی در جهت نگاه می‌کشیم که به آن «پرتو» می‌گوییم. قدم سوم: Unity بررسی می‌کند این پرتو به جعبه AOI کدام شیء خورده است.
+    اگر خورده باشد، نام آن شیء را ثبت می‌کنیم؛ اگر نه، NONE می‌نویسیم. این کار در هر فریم تکرار می‌شود.
+    در Inspector می‌بینید پرتو تا ده متر می‌رود و فقط با لایه AOI برخورد می‌کند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۵ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>GazeManager را انتخاب کن و Component <span class="en">Gaze Raycaster</span> را نشان بده.</li><li>Eye Pose، Max Distance = 10 و Aoi Layers = AOI را نشان بده.</li><li>اگر وقت هست، فایل <span class="en">GazeRaycaster.cs</span> را باز کن و همان سه قدم را در کد واقعی نشان بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>سه قدم: خواندن نگاه ← کشیدن پرتو ← بررسی برخورد با AOI.</li><li>برخورد = نام شیء. بدون برخورد = NONE.</li><li>در هر فریم تکرار می‌شود، فقط وقتی کوشش در جریان است.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> دو چشم جدا ثبت می‌شود؟<br><b>ج:</b> نه. ما یک نگاه ترکیبی (یک پرتو) از OpenXR می‌گیریم.</p><p class="qa"><b>س:</b> پرتو چقدر دور می‌رود؟<br><b>ج:</b> ۱۰ متر. اگر به چیزی نخورد، نقطه‌ای در ۱۰ متری ثبت می‌شود.</p></div></div>
+</section>
+
+<!-- ============ H-A ============ -->
+<section class="slide title-slide">
+  <span class="who big h">هانیه</span>
+  <h1>اجرای آزمایش با شرکت‌کننده</h1>
+  <p class="sub">آماده‌سازی و اخلاق — دو روش اجرا روی هدست — کالیبراسیون و تنظیم هدست — دموی زنده</p>
+  <div class="road"><div class="rs f done"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m done"><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h on"><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m "><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+  <div class="notes"><p>
+    حالا ببینیم وقتی همه این ابزارها، هدست، Unity و کد، کنار هم قرار می‌گیرند، یک آزمایش واقعی چطور اجرا می‌شود.
+  </p></div>
+</section>
+
+<!-- ============ H-prep ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>آماده‌سازی شرکت‌کننده و ملاحظات اخلاقی</h2></div>
+  <div class="body one">
+    <div class="grid2">
+      <div class="card"><h3>پیش از جلسه</h3><ul>
+        <li>تسک عمومی؛ پیش‌زمینه تخصصی لازم نیست</li>
+        <li>فرم رضایت آگاهانه</li>
+        <li>پرسش درباره صرع، سرگیجه و حالت تهوع در حرکت</li>
+        <li>پرسش درباره مشکلات چشم، عینک و لنز</li>
+        <li>یادآوری: بدون آرایش چشم (ریمل) بیایند</li></ul></div>
+      <div class="card warn"><h3>هنگام جلسه</h3><ul>
+        <li>توضیح: هر زمان خواستید، می‌توانید آزمایش را متوقف کنید.</li>
+        <li>اجرای آزمایش به حالت ایستاده؛ فضای اطراف خالی از مانع</li>
+        <li>پرسیدن حال شرکت‌کننده در زمان استراحت</li></ul></div>
+      <div class="card green"><h3>بهداشت</h3><ul>
+        <li>تمیز کردن پد صورت و لنزها بین هر دو نفر</li></ul></div>
+      <div class="card"><h3>حریم خصوصی</h3><ul>
+        <li>به جای نام، کد شرکت‌کننده (مثلاً <span class="en">P01</span>)</li>
+        <li>نام شرکت‌کننده را در نام فایل ننویسید.</li></ul></div>
+    </div>
+  </div>
+  <div class="notes"><p>
+    پیش از هر چیز، مخاطب هدف را مشخص می‌کنیم. برای این کارگاه یک تسک عمومی طراحی کردیم که پیش‌زمینه تخصصی نمی‌خواهد تا همه بتوانند شرکت کنند.
+    ولی برای یک آزمایش علمی و اخلاقی، اول با شرکت‌کننده صحبت می‌کنیم تا مطمئن شویم مشکل بینایی یا عصبی ندارد که در استفاده طولانی از VR سرگیجه یا تهوع بیاورد.
+    از او می‌خواهیم صورتش تمیز و بدون آرایش سنگین باشد تا لنزها و هدست تمیز بمانند. هدست را پیش و پس از هر نفر ضدعفونی می‌کنیم.
+    رضایت آگاهانه می‌گیریم و توضیح می‌دهیم هر زمان خواست، می‌تواند آزمایش را متوقف کند و هدست را بردارد. داده‌ها را هم بدون نام ثبت می‌کنیم تا حریم خصوصی حفظ شود.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>پد صورت هدست را نشان بده و بگو بین افراد تمیز می‌شود.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>رضایت آگاهانه و حق توقف.</li><li>غربالگری: صرع، سرگیجه، مشکلات چشم.</li><li>کد به جای نام در فایل‌ها.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> اگر شرکت‌کننده وسط آزمایش حالش بد شود؟<br><b>ج:</b> آزمایش را فوراً متوقف کنید و هدست را بردارید. داده آن جلسه را جدا علامت بزنید و در گزارش بیاورید.</p></div></div>
+</section>
+
+<!-- ============ H-run ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>دو روش اجرای تسک روی هدست</h2></div>
+  <div class="body">
+    <div class="content">
+      <div class="card"><h3>VIVE Streaming (با کابل به کامپیوتر)</h3><ul>
+        <li>کامپیوتری که Unity روی آن است، پردازش را انجام می‌دهد.</li>
+        <li>برای تسک‌های سنگین که CPU و GPU کامپیوتر را لازم دارند</li>
+        <li>برای تسک سبک لازم نیست و ممکن است تأخیر بیاورد.</li></ul></div><br>
+      <div class="card green"><h3>APK مستقل (بهترین روش برای ما)</h3><ul>
+        <li>از Unity یک فایل APK اندروید می‌سازیم.</li>
+        <li>آن را روی خود هدست نصب می‌کنیم.</li>
+        <li>مثل یک برنامه موبایل اجرا می‌شود.</li></ul></div>
+    </div>
+    <figure class="pic" data-src="images/09-build-settings.png"
+      data-hint="مسیر <code>File › Build Settings</code> را باز کنید و از پنجره عکس بگیرید: پلتفرم <code>Android</code> و دکمه <code>Build</code>.">
+      <figcaption>ساخت APK در Unity (Build Settings)</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    وقتی همه چیز آماده شد، دو راه برای اجرای تسک روی هدست داریم. راه اول VIVE Streaming است: هدست را با کابل به کامپیوتری که Unity روی آن است وصل می‌کنیم.
+    این روش برای تسک‌های سنگین است که به پردازنده و کارت گرافیک کامپیوتر نیاز دارند. برای تسک سبک لازم نیست و ممکن است تأخیر هم ایجاد کند.
+    راه دوم، و بهترین راه برای ما، ساختن یک فایل APK اندروید از Unity و نصب آن روی خود هدست است. بعد تسک مثل یک برنامه موبایل اجرا می‌شود.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>اگر بخواهی Unity را زنده نشان دهی، فقط پنجره Build Settings را باز کن؛ Build را پیش از کارگاه انجام بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>Streaming = سنگین، با کابل. APK = سبک، مستقل.</li><li>تسک ما APK است.</li></ul></div></div>
+</section>
+
+<!-- ============ H-videos ============ -->
+<section class="slide title-slide">
+  <span class="who big h">هانیه</span>
+  <h1>نمایش ویدیو</h1>
+  <p class="sub">چند ویدیو از آماده‌سازی هدست و اجرای تسک</p>
+  <div class="notes"><p>
+    حالا چند ویدیو نشان می‌دهیم: آماده کردن هدست، کالیبراسیون و اجرای تسک.
+  </p></div>
+</section>
+
+<!-- ============ H-setup ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>آماده کردن هدست برای هر شرکت‌کننده</h2></div>
+  <div class="body">
+    <div class="content">
+      <div class="flow" style="flex-direction:column;align-items:stretch">
+        <span class="step">۱. بستن هدست و تنظیم فاصله لنزها با پیچ <span class="en">IPD</span> (فاصله دو مردمک)</span>
+        <span class="step">۲. <b>کالیبراسیون چشم:</b> نقطه آبی را با چشم دنبال کنید.</span>
+        <span class="step">۳. تعیین سطح زمین با کنترلر (اگر هدست خودش پیدا نکند)</span>
+        <span class="step">۴. تعیین محدوده بازی: دیوار مجازی دلخواه یا دایره ثابت دور فرد</span>
+        <span class="step">۵. اجرای تسک</span>
+      </div>
+      <div class="card warn" style="margin-top:1rem"><h3>بیرون رفتن از محدوده</h3><p>هدست تصویر اتاق واقعی را با دوربین‌های عبوری نشان می‌دهد تا فرد به دیوار نخورد.</p></div>
+    </div>
+    <figure class="pic" data-src="images/h-calibration.png"
+      data-hint="از ویدیوی کالیبراسیون هانیه یک فریم بگیرید (نقطه آبی کالیبراسیون یا تعیین سطح زمین) و ذخیره کنید.">
+      <figcaption>کالیبراسیون چشم در هدست</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    گاهی وقتی نفر جدیدی هدست را می‌گذارد، هدست می‌فهمد فاصله مردمک‌ها و جهت نگاه با نفر قبلی فرق دارد و کالیبراسیون چشم را شروع می‌کند. یک نقطه آبی نشان می‌دهد که باید آن را با چشم دنبال کنید تا هدست چرخش چشم شما را یاد بگیرد.
+    اگر هدست سطح زمین را پیدا نکند، با کنترلر آن را مشخص می‌کنیم. فاصله لنزها را هم با پیچ IPD برای هر نفر تنظیم می‌کنیم.
+    بعد محدوده بازی را مشخص می‌کنیم: یا با کنترلر یک دیوار مجازی دلخواه می‌کشیم، یا یک دایره ثابت دور فرد می‌گذاریم. هر وقت از این محدوده بیرون بروید، هدست اتاق واقعی را نشان می‌دهد تا به دیوار نخورید.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه + ویدیو</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>ویدیوی کالیبراسیون را پخش کن و هم‌زمان روایت کن.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>کالیبراسیون برای هر نفر جداگانه است.</li><li>IPD و بستن درست هدست، کیفیت داده را تعیین می‌کند.</li><li>نوع کالیبراسیون هدست (یک نقطه یا چند نقطه) را پیش از کارگاه در آزمایشگاه چک کن.</li></ul></div></div>
+</section>
+
+<!-- ============ H-demo ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>دموی زنده: اجرای تسک</h2></div>
+  <div class="body one"><div class="content">
+    <div class="flow" style="justify-content:center">
+      <span class="step">آماده‌سازی و کالیبراسیون</span><span class="arrow">←</span>
+      <span class="step">اجرای چند کوشش</span><span class="arrow">←</span>
+      <span class="step">ذخیره خودکار داده روی هدست</span><span class="arrow">←</span>
+      <span class="step">انتقال دو فایل CSV به کامپیوتر</span><span class="arrow">←</span>
+      <span class="step">مشاهده داده</span>
+    </div>
+    <div class="card green" style="margin-top:4vh;text-align:center"><h3>یک داوطلب از میان شما</h3></div>
+  </div></div>
+  <div class="notes"><p>
+    حالا یک داوطلب لازم داریم تا تسک را زنده امتحان کند. مراحل آماده‌سازی و کالیبراسیون را با او انجام می‌دهیم و تصویر هدست را روی پرده نشان می‌دهیم.
+    وقتی تسک تمام شد، داده‌ها خودکار روی هدست ذخیره می‌شوند. دو فایل CSV را به لپ‌تاپ منتقل می‌کنیم و مرضیه همان داده را نشان می‌دهد.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: حدود ۱۰ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>تصویر هدست را از پیش روی پروژکتور امتحان کن.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>Plan B همیشه آماده باشد: ویدیو + داده از پیش.</li><li>زمان تسک: با تنظیمات فعلی (۵ تمرینی + ۴۰ اصلی + ۱۸۰ ثانیه استراحت) تسک از ۵ دقیقه طولانی‌تر است. برای دمو، تعداد کوشش‌ها را در Inspector شیء GameManager کم کن و یک نسخه جدا بساز.</li><li>هنگام کالیبراسیون، مرضیه ستون‌های CSV را توضیح می‌دهد تا وقت تلف نشود.</li></ul></div></div>
+</section>
+
+<!-- ============ M-B ============ -->
+<section class="slide title-slide">
+  <span class="who big m">مرضیه</span>
+  <h1>ثبت و پردازش داده</h1>
+  <p class="sub">فایل‌های داده — کیفیت داده — خطاهای رایج</p>
+  <div class="road"><div class="rs f done"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m done"><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m on"><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h "><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+  <div class="notes"><p>
+    داده داوطلب ما آماده است. حالا ببینیم چه چیزی ذخیره شده، چه شاخص‌هایی از آن به دست می‌آید و کیفیت آن را چطور بررسی می‌کنیم.
+  </p></div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>ثبت داده: چه چیزی ذخیره می‌شود؟</h2></div>
+  <div class="body">
+    <div class="content">
+      <p>برای هر جلسه <b>دو فایل CSV</b> روی هدست ساخته می‌شود:</p>
+      <div class="card" style="margin-top:.8rem">
+        <h3>فایل ردیابی چشم — هر سطر یک نمونه نگاه</h3>
+        <p class="en" style="line-height:1.7">Time, TrialTime, Trial, Block, Practice, GazeOrigin X/Y/Z, GazeDirection X/Y/Z, Hit X/Y/Z</p>
+      </div>
+      <div class="card green" style="margin-top:.8rem">
+        <h3>فایل کوشش‌ها — هر سطر یک کوشش</h3>
+        <p class="en" style="line-height:1.7">Trial, Block, Practice, Target, Outcome, RT, SampleCount, TargetSampleCount, FirstTargetHitTime</p>
+      </div>
+    </div>
+    <figure class="pic big" data-src="images/10-logger.png"
+      data-hint="شیء <code>EyeTrackingManager</code> را انتخاب کنید و از Component <code>Eye Tracking Logger</code> در Inspector عکس بگیرید (<code>File Prefix = EyeTracking</code>).">
+      <figcaption>Inspector شیء <span class="en">EyeTrackingManager</span>: Eye Tracking Logger</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    خروجی هر جلسه دو فایل است. فایل اول خیلی بزرگ است، چون برای هر لحظه یک سطر دارد: زمان، شماره کوشش و بلوک، جای چشم، جهت نگاه، و نقطه‌ای که نگاه به آن خورده است.
+    فایل دوم خلاصه است و برای هر کوشش یک سطر دارد: هدف چه بوده، پیدا شده یا زمان تمام شده، زمان واکنش، و اولین باری که نگاه به هدف خورده است.
+    فایل‌ها با فرمت CSV ذخیره می‌شوند؛ پس در Excel، SPSS، R یا Python باز می‌شوند. نام فایل با تاریخ و ساعت جلسه ساخته می‌شود تا فایل‌ها روی هم نوشته نشوند.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>این اسلاید را هم‌زمان با کالیبراسیون داوطلب توسط هانیه توضیح بده.</li><li>EyeTrackingManager را انتخاب کن و Eye Tracking Logger (File Prefix = EyeTracking) را نشان بده.</li><li>پوشه <span class="en">HeadsetData</span> را نشان بده: برای هر جلسه یک فایل EyeTracking و یک فایل Trials.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>دو فایل: نمونه‌به‌نمونه و کوشش‌به‌کوشش.</li><li>نام فایل تاریخ و ساعت دارد؛ فایل‌ها روی هم نوشته نمی‌شوند.</li><li>بعد از هر جلسه، فایل‌ها را از هدست کپی و پشتیبان بگیرید.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> فایل‌ها را چطور از هدست برمی‌داریم؟<br><b>ج:</b> هدست را با کابل USB به کامپیوتر وصل می‌کنیم و فایل‌ها را کپی می‌کنیم. بعد از هر جلسه این کار را انجام دهید.</p></div></div>
+</section>
+
+<!-- ============ 12q ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>ارزیابی کیفیت داده پیش از تحلیل</h2></div>
+  <div class="body one">
+    <div class="grid2">
+      <div class="card"><h3>چه چیزی را بررسی کنیم؟</h3><ul>
+        <li>تعداد نمونه در هر کوشش (حدود ۹۰ در ثانیه)</li>
+        <li>سهم <span class="en">NONE</span> در هر کوشش: زیاد بودن آن یعنی مشکل کالیبراسیون یا نگاه به بیرون</li>
+        <li>کوشش‌های TIMEOUT</li>
+        <li>زمان واکنش ناممکن (بیشتر از ۱۵ ثانیه)</li>
+        <li>حذف کوشش‌های تمرینی (<span class="en">Practice = True</span>)</li></ul></div>
+      <div class="card warn"><h3>مثال</h3>
+        <p>سقف زمان هر کوشش ۱۵ ثانیه است. اگر کوششی زمان واکنش ۵۲ ثانیه داشته باشد، یعنی در ثبت داده خطایی رخ داده است.</p>
+        <p style="margin-top:.6rem">بررسی کیفیت داده همین مشکلات را پیش از تحلیل پیدا می‌کند.</p></div>
+      <div class="card green" style="grid-column: span 2"><h3>قانون طلایی</h3>
+        <p>معیار حذف داده را <b>پیش از</b> دیدن نتایج تعیین کنید و در مقاله گزارش دهید.</p></div>
+    </div>
+  </div>
+  <div class="notes"><p>
+    پیش از هر تحلیل، باید بپرسیم این داده قابل اعتماد است یا نه. چند بررسی ساده کافی است.
+    روی هدست حدود نود نمونه در ثانیه داریم؛ پس یک کوشش ده‌ثانیه‌ای باید حدود نهصد نمونه داشته باشد. اگر خیلی کمتر باشد، داده از دست رفته است.
+    اگر بیشتر نمونه‌ها NONE باشند، یعنی نگاه به هیچ شیئی نخورده؛ شاید کالیبراسیون بد بوده یا شخص به جای دیگری نگاه کرده است.
+    یک مثال: سقف زمان هر کوشش پانزده ثانیه است. اگر کوششی زمان واکنش پنجاه و دو ثانیه داشته باشد، این عدد ممکن نیست و باید بررسی شود. اگر داده را نگاه نکنیم، چنین خطایی وارد نتایج می‌شود.
+    مهم‌ترین قانون: معیار حذف را پیش از دیدن نتایج تعیین کنید و گزارش دهید.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>فایل <span class="en">HeadsetData/Trials_20261122_122023.csv</span> را باز کن و کوشش ۲ (RT = 52.46) را نشان بده.</li><li>ستون SampleCount را نشان بده.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>نود نمونه در ثانیه؛ تعداد نمونه را با زمان کوشش مقایسه کن.</li><li>NONE زیاد = هشدار.</li><li>معیار حذف پیش از دیدن نتایج.</li></ul><h4>پرسش‌های احتمالی</h4><p class="qa"><b>س:</b> چند درصد داده از دست رفته قابل قبول است؟<br><b>ج:</b> قاعده ثابتی نیست. پیش از جمع‌آوری داده، یک معیار (مثلاً حداقل درصد نمونه معتبر در هر کوشش) تعیین و گزارش کنید.</p></div></div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section class="slide">
+  <div class="head"><span class="who m">مرضیه</span><h2>خطاهای رایج و راه‌های کنترل آن‌ها</h2></div>
+  <div class="body one">
+    <div class="content">
+      <table class="wide">
+        <tr><th>خطا</th><th>راه کنترل</th></tr>
+        <tr><td>از دست رفتن نمونه‌های نگاه</td><td>بستن درست هدست، بررسی تعداد نمونه هر کوشش</td></tr>
+        <tr><td>جابه‌جایی کالیبراسیون</td><td>کالیبراسیون دوباره بعد از استراحت</td></tr>
+        <tr><td>افت نرخ فریم</td><td>صحنه ساده، تست روی هدست پیش از جلسه</td></tr>
+        <tr><td>هم‌پوشانی AOIها</td><td>فاصله زاویه‌ای کافی بین اشیا</td></tr>
+        <tr><td>یادگیری جای هدف</td><td>تصادفی کردن چیدمان و ترتیب</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="notes"><p>
+    چند خطای رایج و راه کنترل آن‌ها: اگر هدست درست بسته نشود یا شرکت‌کننده زیاد پلک بزند، نمونه‌های نگاه از دست می‌روند. پس بعد از هر جلسه تعداد نمونه‌ها را بررسی می‌کنیم.
+    کالیبراسیون ممکن است در طول جلسه جابه‌جا شود، مخصوصاً بعد از استراحت؛ پس دوباره کالیبره می‌کنیم. اگر صحنه سنگین باشد، نرخ فریم پایین می‌آید و نمونه کمتری ثبت می‌شود.
+    اگر اشیا خیلی نزدیک هم باشند، جعبه‌های AOI روی هم می‌افتند و نمی‌فهمیم نگاه به کدام بوده است؛ برای همین فاصله زاویه‌ای گذاشتیم.
+    در آخر، پیش از هر جلسه آزمایش را در خود Unity تست می‌کنیم. پروژه حالتی دارد که بدون هدست هم صحنه را نشان می‌دهد؛ پس بدون هدست هم می‌توانیم آزمایش را امتحان کنیم.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>بیشتر خطاها پیش از جلسه قابل پیشگیری‌اند.</li><li>بعد از هر جلسه تعداد نمونه‌ها را بررسی کن.</li><li>در آخر، بخش را به هانیه بسپار.</li></ul></div></div>
+</section>
+
+<!-- ============ H-B ============ -->
+<section class="slide title-slide">
+  <span class="who big h">هانیه</span>
+  <h1>نتایج، مدل و جمع‌بندی</h1>
+  <p class="sub">نقشه حرارتی و مسیر نگاه — از داده به مدل — جمع‌بندی — پرسش و پاسخ</p>
+  <div class="road"><div class="rs f done"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m done"><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m done"><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h on"><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+  <div class="notes"><p>
+    دیدیم داده چطور جمع و پردازش می‌شود. حالا نتایج را به شکل تصویر می‌بینیم، بعد قدم بعدی، یعنی مدل‌سازی، و در آخر همه مسیر را مرور می‌کنیم.
+  </p></div>
+</section>
+
+<!-- ============ 11 ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>از داده خام تا خروجی</h2></div>
+  <div class="body">
+    <div class="content">
+      <h3>اسکریپت‌های Python در پوشه <span class="en">Analysis/</span></h3>
+      <ul>
+        <li><span class="en">fixations.py</span>: استخراج تثبیت‌ها</li>
+        <li><span class="en">scanpath.py</span>: رسم مسیر نگاه برای هر کوشش</li>
+        <li><span class="en">gaze_heatmap.py</span>: ساخت نقشه حرارتی</li>
+        <li><span class="en">simulate_trial.py</span>: ساخت داده آزمایشی برای تمرین</li>
+      </ul>
+    </div>
+    <figure class="pic" data-src="images/analysis/heatmap.png" data-hint="تصویر نقشه حرارتی پیدا نشد.">
+      <figcaption>نقشه حرارتی (داده شبیه‌سازی‌شده)</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    داده‌ای که مرضیه نشان داد به‌تنهایی چیز زیادی نمی‌گوید. با چند اسکریپت Python آن را به تصویر تبدیل می‌کنیم.
+    نقشه حرارتی نشان می‌دهد نگاه بیشتر کجا جمع شده است: رنگ گرم یعنی نگاه زیاد، رنگ سرد یعنی نگاه کم.
+    نقشه روی همان تصویر صحنه، از دید شرکت‌کننده، کشیده شده است. این داده شبیه‌سازی‌شده است تا اطلاعات هیچ شرکت‌کننده‌ای نمایش داده نشود.
+    تحلیل آماری پیشرفته در این کارگاه نیست؛ فقط می‌خواهیم ببینید از این داده چه چیزهایی می‌شود ساخت.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۴ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>در ترمینال: <span class="en">Analysis/.venv/bin/python Analysis/gaze_heatmap.py "Analysis/fake_data/EyeTracking_*.csv"</span></li><li>فایل خروجی را از <span class="en">Analysis/output/</span> باز کن.</li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>رنگ گرم = نگاه بیشتر.</li><li>داده شبیه‌سازی‌شده است.</li><li>تحلیل آماری در این کارگاه نیست.</li></ul></div></div>
+</section>
+
+<!-- ============ 11b ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>مسیر نگاه در یک کوشش</h2></div>
+  <div class="body one">
+    <figure class="pic" data-src="images/analysis/scanpath-B1_T01.png" data-hint="تصویر مسیر نگاه پیدا نشد.">
+      <figcaption>مسیر نگاه — بلوک ۱، کوشش ۱ (داده شبیه‌سازی‌شده)</figcaption></figure>
+  </div>
+  <div class="notes"><p>
+    این مسیر نگاه یک کوشش است. هر دایره یک تثبیت است و عدد داخل آن ترتیب را نشان می‌دهد: ۱ یعنی اولین تثبیت. خط‌ها تثبیت‌ها را به ترتیب به هم وصل می‌کنند.
+    دایره بزرگ‌تر یعنی تثبیت طولانی‌تر. رنگ از تیره (اوایل کوشش) به زرد (اواخر کوشش) می‌رود، و حلقه قرمز یعنی تثبیت روی هدف.
+    با این تصویر می‌بینیم شرکت‌کننده اول کجا را نگاه کرده و چه زمانی به هدف رسیده است.
+    یک نکته: چون جای اشیا در هر کوشش تصادفی است، تصویر پس‌زمینه فقط یک چیدمان را نشان می‌دهد. این تصویر می‌گوید کجا نگاه شده، نه به کدام شیء؛ آن را از ستون AOI می‌فهمیم.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۳ دقیقه</div><h4>در Unity / روی صحنه نشان بده</h4><ol><li>در ترمینال: <span class="en">Analysis/.venv/bin/python Analysis/scanpath.py "Analysis/fake_data/EyeTracking_*.csv" --block 1 --trial 1</span></li></ol><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>عدد = ترتیب تثبیت. دایره بزرگ‌تر = تثبیت طولانی‌تر.</li><li>رنگ تیره = اوایل کوشش، زرد = اواخر. حلقه قرمز = روی هدف.</li><li>تصویر پس‌زمینه فقط یک چیدمان است؛ «کدام شیء» را از ستون AOI می‌فهمیم.</li></ul></div></div>
+</section>
+
+<!-- ============ H-models ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>از ویژگی‌ها تا مدل</h2></div>
+  <div class="body one"><div class="content">
+    <div class="road" style="margin-top:0">
+      <div class="rs f"><div class="rt">ویژگی‌های چشم</div><div class="rw">تعداد و مدت تثبیت، زمان نگاه روی هر AOI، زمان تا اولین نگاه به هدف، پرش‌ها</div></div><div class="ra">+</div>
+      <div class="rs m"><div class="rt">ویژگی‌های رفتاری</div><div class="rw">زمان واکنش، دقت، خطا</div></div><div class="ra">←</div>
+      <div class="rs h"><div class="rt">جدول ویژگی‌ها</div><div class="rw">هر سطر یک کوشش یا یک نفر</div></div><div class="ra">←</div>
+      <div class="rs on"><div class="rt">مدل</div><div class="rw">یادگیری ماشین یا شبکه عصبی</div></div>
+    </div>
+    <div class="grid2" style="margin-top:2vh">
+      <div class="card"><h3>نمونه مدل‌ها</h3><ul><li>مدل‌های طبقه‌بندی یادگیری ماشین</li><li>شبکه‌های عصبی، مثلاً Transformer برای داده دنباله‌ای مثل مسیر نگاه</li></ul></div>
+      <div class="card warn"><h3>نکته</h3><p>انتخاب مدل به <b>سؤال پژوهش</b> بستگی دارد. مدل‌سازی خارج از دامنه این کارگاه است و فقط معرفی می‌شود.</p></div>
+    </div>
+  </div></div>
+  <div class="notes"><p>
+    ویژگی‌هایی که از داده چشم به دست آوردیم، مثل تعداد و مدت تثبیت و زمان نگاه روی هر شیء، را کنار ویژگی‌های رفتاری مثل زمان واکنش و دقت می‌گذاریم. این‌ها یک جدول ویژگی می‌سازند.
+    این جدول را می‌شود به مدل‌های یادگیری ماشین یا شبکه‌های عصبی داد؛ مثلاً Transformer برای داده‌هایی که ترتیب دارند، مثل مسیر نگاه. انتخاب مدل به سؤال پژوهش بستگی دارد. جزئیات مدل‌سازی خارج از این کارگاه است.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۵ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>کلی صحبت کن؛ جزئیات مدل پایان‌نامه را نگو.</li><li>چشم + رفتار = جدول ویژگی = ورودی مدل.</li></ul></div></div>
+</section>
+
+<!-- ============ H-summary ============ -->
+<section class="slide">
+  <div class="head"><span class="who h">هانیه</span><h2>جمع‌بندی: مراحل یک مطالعه ردیابی چشم</h2></div>
+  <div class="body one"><div class="content">
+    <div class="flow">
+      <span class="step">سؤال پژوهش</span><span class="arrow">←</span><span class="step">طراحی تسک و محرک</span><span class="arrow">←</span>
+      <span class="step">ساخت محیط در Unity</span><span class="arrow">←</span><span class="step">آماده‌سازی شرکت‌کننده</span><span class="arrow">←</span>
+      <span class="step">کالیبراسیون و اجرا</span><span class="arrow">←</span><span class="step">ثبت داده</span><span class="arrow">←</span>
+      <span class="step">کیفیت داده</span><span class="arrow">←</span><span class="step">شاخص‌ها، تحلیل و مدل</span>
+    </div>
+    <div class="grid2" style="margin-top:3vh">
+      <div class="card green"><h3>کاربردها</h3><ul><li>روانشناسی شناختی و علوم اعصاب</li><li>تجربه کاربری و طراحی محصول</li><li>بازاریابی و تبلیغات</li><li>آموزش و شبیه‌سازی</li><li>سلامت و توان‌بخشی</li></ul></div>
+      <div class="card warn"><h3>محدودیت‌ها و چالش‌ها</h3><ul><li>خطای کوچک در جهت نگاه</li><li>سرگیجه و تهوع در بعضی افراد</li><li>وزن هدست و خستگی در جلسه‌های طولانی</li><li>نگاه همیشه یعنی توجه نیست</li><li>هزینه تجهیزات و زمان آماده‌سازی</li></ul></div>
+    </div>
+  </div></div>
+  <div class="notes"><p>
+    بیایید کل مسیر را مرور کنیم: از سؤال پژوهش شروع می‌کنیم، تسک و محرک را طراحی می‌کنیم، محیط را در Unity می‌سازیم، شرکت‌کننده را آماده می‌کنیم، کالیبره و اجرا می‌کنیم، داده را ثبت می‌کنیم، کیفیت آن را بررسی می‌کنیم و در آخر شاخص‌ها را تحلیل یا مدل می‌کنیم.
+    این روش در حوزه‌های زیادی کاربرد دارد. ولی محدودیت‌هایی هم دارد که باید بشناسیم: خطای ردیاب، سرگیجه در بعضی افراد، خستگی، و اینکه نگاه همیشه یعنی توجه نیست.
+  </p><div class="extra"><div class="time">زمان پیشنهادی: ۱۰ دقیقه</div><h4>نکته‌های کلیدی که نباید جا بیفتد</h4><ul><li>مسیر را با نقشه راه شروع کارگاه وصل کن.</li><li>یکی دو مثال کاربردی از رشته حاضران بزن.</li></ul></div></div>
+</section>
+
+<!-- ============ H-qa ============ -->
+<section class="slide title-slide">
+  <span class="who big h">هانیه</span>
+  <h1>پرسش و پاسخ</h1>
+  <p class="sub">سپاس از همراهی شما</p>
+  <div class="road"><div class="rs f done"><div class="rn">۱</div><div class="rt">آشنایی با هدست و ردیابی چشم</div><div class="rw">فرشته</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۲</div><div class="rt">طراحی آزمایش</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m done"><div class="rn">۳</div><div class="rt">ساخت آزمایش در Unity</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۴</div><div class="rt">اجرای آزمایش با شرکت‌کننده</div><div class="rw">هانیه</div></div><div class="ra">←</div><div class="rs m done"><div class="rn">۵</div><div class="rt">ثبت و پردازش داده</div><div class="rw">مرضیه</div></div><div class="ra">←</div><div class="rs h done"><div class="rn">۶</div><div class="rt">نتایج، مدل و جمع‌بندی</div><div class="rw">هانیه</div></div></div>
+</section>
+
+<button class="navbtn" id="prev" title="قبلی">›</button>
+<button class="navbtn" id="next" title="بعدی">‹</button>
+<button id="theme" title="T">☀️ روشن</button>
+<div id="zoom"><img alt=""></div>
+<div id="bar"></div>
+<div id="counter"></div>
+<div id="hint">← / → یا Space: جابه‌جایی — N: نمایش توضیح — P: حالت تمرین — T: روشن/تیره</div>
+
+<script>
+  // Unity pictures: show the image if the file exists, otherwise a placeholder with capture steps
+  document.querySelectorAll('figure.pic').forEach(fig => {
+    const src = fig.dataset.src, hint = fig.dataset.hint;
+    if (!src) return;
+    const img = new Image();
+    img.alt = fig.querySelector('figcaption')?.textContent || '';
+    img.onerror = () => {
+      const ph = document.createElement('div');
+      ph.className = 'ph';
+      ph.innerHTML = '<b>جای عکس از Unity</b><p>' + hint + '</p><p>فایل را با این نام ذخیره کنید: <code>Workshop/' + src.replace(/^\.\.\//, '') + '</code></p>';
+      img.replaceWith(ph);
+    };
+    img.src = src;
+    fig.prepend(img);
+  });
+
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.max(0, Math.min(slides.length - 1, parseInt(location.hash.slice(1)) - 1 || 0));
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    document.querySelectorAll('video').forEach(v => { if (!slides[i].contains(v)) v.pause(); });
+    document.getElementById('counter').textContent = (i + 1) + ' / ' + slides.length;
+    document.getElementById('bar').style.width = ((i + 1) / slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  if (localStorage.getItem('showNotes') === '1') document.body.classList.add('show-notes');
+  if (localStorage.getItem('practice') === '1' || location.search.includes('practice')) document.body.classList.add('practice');
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'VIDEO' && e.key === ' ') return;
+    if (['ArrowLeft', ' ', 'PageDown', 'ArrowDown'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowRight', 'PageUp', 'ArrowUp'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+    if (e.key === 'p' || e.key === 'P' || e.key === 'ح') {
+      document.body.classList.toggle('practice');
+      localStorage.setItem('practice', document.body.classList.contains('practice') ? '1' : '0');
+    }
+    if (e.key === 'n' || e.key === 'N' || e.key === 'د') {
+      document.body.classList.toggle('show-notes');
+      localStorage.setItem('showNotes', document.body.classList.contains('show-notes') ? '1' : '0');
+    }
+  });
+  document.getElementById('next').onclick = () => show(i + 1);
+  document.getElementById('prev').onclick = () => show(i - 1);
+  if (location.search.includes('shot')) document.body.classList.add('noanim');
+  show(i);
+
+  // dark / light theme: button or T key; choice is remembered
+  const themeBtn = document.getElementById('theme');
+  function setTheme(light) {
+    document.body.classList.toggle('light', light);
+    themeBtn.textContent = light ? '🌙 تیره' : '☀️ روشن';
+    localStorage.setItem('theme', light ? 'light' : 'dark');
+  }
+  setTheme(location.search.includes('light') || (localStorage.getItem('theme') === 'light' && !location.search.includes('dark')));
+  themeBtn.onclick = e => { e.stopPropagation(); setTheme(!document.body.classList.contains('light')); };
+  document.addEventListener('keydown', e => { if (e.key === 't' || e.key === 'T' || e.key === 'ف') setTheme(!document.body.classList.contains('light')); });
+
+  // click a picture to see it full screen; click again or press Esc to close
+  const zoom = document.getElementById('zoom');
+  document.addEventListener('click', e => {
+    const img = e.target.closest('figure.pic img, .brain2 .mt img');
+    if (img) { zoom.querySelector('img').src = img.src; zoom.classList.add('on'); }
+    else if (e.target.closest('#zoom')) zoom.classList.remove('on');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') zoom.classList.remove('on'); });
+</script>
+</body>
+</html>
