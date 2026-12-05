@@ -6,6 +6,8 @@ Slides for a 2-hour workshop (in Persian) on the HTC VIVE Focus Vision headset a
 
 The deck walks through a full eye-tracking study, from the basics to the data. Its running example is a VR visual search task built in Unity.
 
+Presenters: Fereshteh, Hanieh and Marzieh.
+
 ## Open the slides
 
 There are two versions:
