@@ -1,3 +1,5 @@
+![Workshop Roadmap](roadmap.png)
+
 # VR Eye-Tracking Workshop: Slides
 
 Slides for a 2-hour workshop (in Persian) on the HTC VIVE Focus Vision headset and eye tracking:
@@ -59,7 +61,7 @@ colab/scanpath/     Python + data to rebuild the scanpath picture in Google Cola
 2. Choose Runtime › Run all.
 3. When asked, select all the files of that folder.
 
-The notebooks use simulated data (`EyeTracking_FAKE_SledgeHammer_20p.csv`), not data from real participants.
+The notebooks use simulated data (`EyeTracking_SledgeHammer.csv`), not data from real participants.
 
 ## Credits
 
