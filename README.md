@@ -1,25 +1,19 @@
-![Workshop Roadmap](roadmap.png)
+# VR Eye-Tracking Workshop
 
-# VR Eye-Tracking Workshop: Slides
+A Persian-language workshop on eye tracking for visual-attention research in virtual reality, using a visual-search task built in Unity for the HTC VIVE Focus Vision.
 
-Slides for a 2-hour workshop (in Persian) on the HTC VIVE Focus Vision headset and eye tracking:
+**آشنایی با سخت‌افزار واقعیت مجازی مجهز به ردیاب چشم و مراحل اجرای مطالعات توجه دیداری**
 
-**آشنایی با سرافزار واقعیت مجازی مجهز به ردیاب چشم و مراحل اجرای مطالعات توجه دیداری**
+[![Workshop roadmap](roadmap.png)](index.html)
 
-The deck walks through a full eye-tracking study, from the basics to the data. Its running example is a VR visual search task built in Unity.
+**Presenters:** Fereshteh, Hanieh, and Marzieh
 
-Presenters: Fereshteh, Hanieh and Marzieh.
+## Slides
 
-## Open the slides
+- [Open the presenter slides](index.html) — requires the `images/`, `videos/`, and `fonts/` folders beside the file. Includes speaker notes (`N`) and practice mode (`P`).
+- [Download or open the standalone slides](workshop-slides-standalone.html) — a single offline-ready file with media and fonts included. It does not include speaker notes.
 
-There are two versions:
-
-| File | For | Notes |
-|---|---|---|
-| `index.html` | Presenters | Needs the `images/`, `videos/` and `fonts/` folders next to it. Has speaker notes (N) and practice mode (P). |
-| `workshop-slides-standalone.html` | Sharing with participants | One file (about 31 MB) with all pictures, videos and fonts inside. No speaker notes. Works offline. |
-
-Open either file in Chrome or another modern browser. No server or internet is needed.
+Open the slides in Chrome or another modern browser. No server or internet connection is needed after the files are downloaded.
 
 | Key | Action |
 |---|---|
@@ -30,36 +24,34 @@ Open either file in Chrome or another modern browser. No server or internet is n
 | P | Practice mode (notes and timing beside the slide) |
 | Click a picture | Full screen (Esc to close) |
 
-## Workshop parts
+## Workshop outline
 
 | # | Part | Presenter |
 |---|---|---|
-| 1 | Brain methods, headset, eye-tracking basics | Fereshteh |
-| 2 | Experiment design: the visual search task | Hanieh |
+| 1 | Brain methods, headset, and eye-tracking basics | Fereshteh |
+| 2 | Experiment design: the visual-search task | Hanieh |
 | 3 | Building the task in Unity (OpenXR, C#, AOI, gaze ray) | Marzieh |
 | 4 | Running the study with a participant, live demo | Hanieh |
 | 5 | Data logging and data quality | Marzieh |
-| 6 | Heatmap, scanpath, models, summary, Q&A | Hanieh |
+| 6 | Heatmap, scanpath, models, summary, and Q&A | Hanieh |
 
-## Folder contents
+## Repository contents
 
 ```
-index.html                        the slides (presenter version)
-workshop-slides-standalone.html   the slides in one file (participant version)
-images/             screenshots and pictures used in the slides
-images/brain/       brain-method photos (Wikimedia Commons)
-images/analysis/    task scene, heatmap and scanpath pictures
-videos/             the two videos played in the slides
-fonts/              Vazirmatn font (works offline)
-colab/heatmap/      Python + data to rebuild the heatmap picture in Google Colab
-colab/scanpath/     Python + data to rebuild the scanpath picture in Google Colab
+index.html                        Presenter slides
+workshop-slides-standalone.html   Offline participant version
+images/                           Screenshots and pictures used in the slides
+videos/                           Videos used in the slides
+fonts/                            Vazirmatn font for offline use
+colab/heatmap/                    Notebook and data for the heatmap example
+colab/scanpath/                   Notebook and data for the scanpath example
 ```
 
-## Rebuild the heatmap and scanpath pictures
+## Rebuild the heatmap and scanpath examples
 
-1. In Google Colab, upload `colab/heatmap/heatmap.ipynb` (or `colab/scanpath/scanpath.ipynb`).
-2. Choose Runtime › Run all.
-3. When asked, select all the files of that folder.
+1. Upload `colab/heatmap/heatmap.ipynb` or `colab/scanpath/scanpath.ipynb` to Google Colab.
+2. Choose **Runtime → Run all**.
+3. When prompted, select all files from the corresponding folder.
 
 The notebooks use simulated data (`EyeTracking_SledgeHammer.csv`), not data from real participants.
 
@@ -67,4 +59,4 @@ The notebooks use simulated data (`EyeTracking_SledgeHammer.csv`), not data from
 
 - Brain-method photos: Wikimedia Commons (CC licenses).
 - Font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (OFL).
-- Videos: HTC VIVE (official product video) and a short eye-tracking video from YouTube. They are included for teaching use only.
+- Videos: HTC VIVE (official product video) and a short eye-tracking video from YouTube. Included for teaching use.
